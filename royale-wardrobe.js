@@ -1,0 +1,1 @@
+'use strict';window.RoyaleWardrobe={"snoop":"assets/embedded/076a36fcd5171f965b7b245b.png","dre":"assets/embedded/fc891c7e13bd982a8f4e66c3.png","eminem":"assets/embedded/1dbd04139a0330920084b2e2.png","weeknd":"assets/embedded/b4631f5cc18266fbfce76973.png","hairMaterials":"assets/embedded/a55d5ae885255d3da1f2cb66.png"};

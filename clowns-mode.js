@@ -1,0 +1,11 @@
+'use strict';
+JOURNEY_STAGES.splice(0,4,'SKRAJ LASU','MGLISTY BÓR','MARTWE ZAGAJNIKI','LEŻE KRÓLA KLAUNÓW');
+loadCutouts('assets/clowns-cutout.png',4,(tile,n)=>sprites[n]=tile);
+$('title').textContent='PRZEPROWADŹ OCALAŁYCH PRZEZ LAS.';
+$('desc').textContent='Podróżuj z ocalałymi, rozbijaj obozy i odwiedzaj wioski. Noc rozpoczynasz sam klawiszem N. Na końcu szlaku czeka wielki Król Klaunów.';
+const clownModeHud=journeyHud;
+journeyHud=function(){clownModeHud();if(journeyStage===3)$('journeyGoal').textContent=journeyWon?'KRÓL KLAUNÓW POKONANY':'WĘDRÓWKA 4/4 · ZNAJDŹ I POKONAJ KRÓLA KLAUNÓW'};
+const clownModeSurvivalHud=survivalHud;
+survivalHud=function(){clownModeSurvivalHud();if(journeyStage===3&&!inVillage)$('wave').textContent=period==='day'?'FINAŁ · N ROZPOCZYNA NOC':'FINAŁ · KRÓL KLAUNÓW'};
+showJourneyVictory=function(){state='over';firing=false;keys={};if(document.pointerLockElement)document.exitPointerLock();show('KRÓL KLAUNÓW POKONANY.','Drużyna przeszła przez las. Ocalali: '+companions.length+' · Pokonane klauny: '+kills,'NOWA WĘDRÓWKA')};
+journeyHud();

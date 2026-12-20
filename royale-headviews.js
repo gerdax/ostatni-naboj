@@ -1,0 +1,1 @@
+'use strict';window.RoyaleHeadViews={"snoop":"assets/embedded/8b14620ba1c37a6074efaaac.png","dre":"assets/embedded/3cfaceb419ad57ac10bdc278.png","eminem":"assets/embedded/2c3e73d6f705f1b50ade735d.png","weeknd":"assets/embedded/3a1e7d0fa875a4190eb75a0d.png"};
