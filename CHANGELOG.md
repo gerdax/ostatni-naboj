@@ -4,6 +4,13 @@ Numeracja: MAJOR.MINOR.PATCH. PATCH oznacza poprawki błędów, MINOR nowe funkc
 a MAJOR duże zmiany, które zmieniają dotychczasowe zasady lub kompatybilność.
 Każda opublikowana wersja otrzymuje tag `vX.Y.Z` i wydanie GitHub Release.
 
+## [1.1.0] — 2026-12-20
+
+- Dwa niezależne joysticki na telefonie: lewy do ruchu i prawy do widoku.
+- Równoczesne poruszanie, celowanie joystickiem i strzelanie.
+- Strefa martwa, płynna siła wychylenia oraz reset po puszczeniu, anulowaniu dotyku i pauzie.
+- Układ przycisków dopasowany do pionowego i poziomego ekranu.
+
 ## [1.0.0] — 2026-12-20
 
 Pierwsze publiczne wydanie gry Ostatni nabój na GitHub Pages.
