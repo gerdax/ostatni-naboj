@@ -1,5 +1,11 @@
 # Historia zmian
 
+## 1.3.1 — 2026-12-24
+
+- Gracz i boty otrzymują 3 sekundy ochrony przed wszystkimi obrażeniami po odrodzeniu.
+- Odliczanie ochrony na ekranie i w panelu drużyny, złote oznaczenie nad chronionymi botami.
+- Pauza zatrzymuje ochronę. Trafienia w chronione postaci nie pokazują zadanych obrażeń.
+
 ## 1.3.0 — 2026-12-24
 
 - W trybie drużynowym gracz i wszystkie boty odradzają się po 10 sekundach, jeśli żyje członek ich drużyny.

@@ -2096,7 +2096,7 @@ class Renderer{
     for(const stat of ['health','shield']){const track=document.createElement('span');track.className='bot-bar bot-'+stat;const fill=document.createElement('i');track.append(fill);node.append(track);node[stat+'Fill']=fill}
     this.labelLayer.append(node);this.labelNodes.set(a.id,node);
    }
-   const ally=match.sameTeam(a,match.player);node.classList.toggle('ally',ally);node.caption.textContent=(ally?'◆ ':'')+(a.name||root.RoyaleSkins.get(a.skin).name);
+   const ally=match.sameTeam(a,match.player);node.classList.toggle('ally',ally);const protectedActor=match.protectionRemaining(a)>0;node.classList.toggle('protected',protectedActor);node.caption.textContent=(protectedActor?'◈ ':ally?'◆ ':'')+(a.name||root.RoyaleSkins.get(a.skin).name);
    node.healthFill.style.width=Math.max(0,Math.min(100,a.hp))+'%';
    node.shieldFill.style.width=Math.max(0,Math.min(100,a.shield))+'%';
    node.style.left=(this.canvas.offsetLeft+(nx+1)*width/2)+'px';node.style.top=(this.canvas.offsetTop+(1-ny)*height/2)+'px';node.hidden=false;visible.add(a.id);

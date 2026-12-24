@@ -4,7 +4,7 @@ const make=()=>{const m=new Match({bots:23,seed:42});m.start('snoop',skins.list,
 const tick=(m,t)=>{for(let i=0;i<Math.round(t*100);i++)m.update(.01,{})};
 {
  const m=make(),p=m.player,skin=p.skin;p.kills=3;m.damage(p,1000,m.actors[4]);assert.ok(Math.abs(m.respawnRemaining(p)-10)<1e-8);tick(m,9.99);assert.equal(p.alive,false);assert.ok(m.respawnRemaining(p)<.011);tick(m,.01);assert.equal(p.alive,true);assert.equal(m.player,p);assert.equal(p.hp,100);assert.equal(p.shield,50);assert.equal(p.skin,skin);assert.equal(p.kills,3);assert.equal(p.weapon,0);assert.equal(p.inventory.length,1);assert.equal(m.playerElimination,null);assert.ok(m.free(p.x,p.z));assert.ok(m.teammates().some(a=>a!==p&&Math.hypot(a.x-p.x,a.z-p.z)<15));assert.equal(m.respawnRemaining(p),null);
- m.damage(p,1000,m.actors[4]);assert.ok(Math.abs(m.respawnRemaining(p)-10)<1e-8);m.phase='pause';tick(m,20);assert.ok(Math.abs(m.respawnRemaining(p)-10)<1e-8);m.phase='play';tick(m,10);assert.ok(p.alive);
+ tick(m,3);m.damage(p,1000,m.actors[4]);assert.ok(Math.abs(m.respawnRemaining(p)-10)<1e-8);m.phase='pause';tick(m,20);assert.ok(Math.abs(m.respawnRemaining(p)-10)<1e-8);m.phase='play';tick(m,10);assert.ok(p.alive);
 }
 {
  const m=make(),a=m.actors[1],b=m.actors[4],askin=a.skin,bskin=b.skin;m.damage(a,1000,b);m.damage(b,1000,m.actors[5+3]);tick(m,10);assert.ok(a.alive&&b.alive,'Both allied and enemy bots respawn');assert.equal(a.skin,askin);assert.equal(b.skin,bskin);
