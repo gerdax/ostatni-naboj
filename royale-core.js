@@ -146,7 +146,7 @@ class Match{
    point=point||this.safePoint(center.x,center.z);
    const loadout=a.deathLoadout;
    const keep={skin:a.skin,name:a.name,team:a.team,kills:a.kills};
-   Object.assign(a,actor(a.id,point.x,point.z,this.random),keep,{respawnAt:null,protectedUntil:this.time+3,target:null,canSee:false,blocker:null,routeGoal:null,stuckTime:0,gait:null,shots:null,fireHold:0,aimPose:false,viewPitch:0});
+   Object.assign(a,actor(a.id,point.x,point.z,this.random),keep,{nextCoverAt:0,lootTarget:null,routeLoot:null,lootScanAt:0,lastPickup:null,respawnAt:null,protectedUntil:this.time+3,target:null,canSee:false,blocker:null,routeGoal:null,stuckTime:0,gait:null,shots:null,fireHold:0,aimPose:false,viewPitch:0});
    if(loadout)Object.assign(a,loadout);a.deathLoadout=null;
    if(!a.id){this.playerElimination=null;this.lastDamage=null;this.lastHit=null;this.hitMarker=0;this.buildMode=false;this.notice('ODRODZENIE · 3 SEKUNDY OCHRONY')}
   }
@@ -202,7 +202,7 @@ class Match{
  finish(win,eliminatedBy=null,eliminatedById=null){if(this.phase==='over')return;this.phase='over';for(const a of this.actors)a.respawnAt=null;this.result={win,eliminatedBy:win?null:eliminatedBy,eliminatedById:win?null:eliminatedById,mode:this.mode,teamKills:this.teammates().reduce((n,a)=>n+a.kills,0),place:(this.mode==='squads'?this.livingTeams().size:this.actors.filter(a=>a.alive).length)+(win?0:1),kills:this.player.kills,time:this.time};this.notice(win?'ZWYCIĘSTWO!':'KONIEC MECZU')}
  fire(a,direction,options={}){if(this.phase!=='play'||!a.alive||a.cooldown>0||a.reload>0)return false;const gun=WEAPONS[a.weapon];if(a.ammo<=0){this.reloadActor(a);return false}a.ammo--;a.cooldown=gun.rate;a.flash=.08;a.fireHold=.36;
   (a.shots??=[]).unshift({age:0,aimed:!!options.aim,drift:Math.sin(a.ammo*2.4+1)});
-  if(a.id)a.viewPitch=Math.asin(clamp(direction.y,-1,1));const origin={x:a.x,y:a.y+1.45,z:a.z},rarity=a.id?0:a.inventory[a.slot]?.rarity||0;let hit=false;for(let n=0;n<gun.pellets;n++){const dir={x:direction.x+(this.random()-.5)*gun.spread*(options.aim?.38:1),y:direction.y+(this.random()-.5)*gun.spread*(options.aim?.38:1),z:direction.z+(this.random()-.5)*gun.spread*(options.aim?.38:1)};const len=Math.hypot(dir.x,dir.y,dir.z);dir.x/=len;dir.y/=len;dir.z/=len;const result=this.trace(origin,dir,gun.range,a.id);if(result.type==='actor'&&!this.sameTeam(a,result.object)&&this.protectionRemaining(result.object)===0){const head=result.y>result.object.y+1.48,mult=head?(gun.pellets>1?1.2:1.6):1,falloff=gun.pellets>1?clamp(1-result.d/45,.35,1):clamp(1-Math.max(0,result.d-25)/200,.65,1),damage=gun.damage*(1+rarity*.12)*mult*falloff*(a.id?.78:1);this.damage(result.object,damage,a);if(!a.id)this.lastHit={time:this.time,amount:Math.round(damage),head,shield:result.object.shield>0};hit=true}if(result.type==='prop'){this.hurtProp(result.object,gun.damage)}if(result.type==='build'){result.object.hp-=gun.damage;if(result.object.hp<=0)this.notice('KONSTRUKCJA ZNISZCZONA')}if(n===0)this.tracers.push({actorId:a.id,from:origin,to:result,life:.08,player:a.id===0})}if(!a.id){a.inventory[a.slot].ammo=a.ammo;if(hit)this.hitMarker=.15}return true}
+  if(a.id)a.viewPitch=Math.asin(clamp(direction.y,-1,1));const origin={x:a.x,y:a.y+1.45,z:a.z},rarity=a.inventory[a.slot]?.rarity||0;let hit=false;for(let n=0;n<gun.pellets;n++){const dir={x:direction.x+(this.random()-.5)*gun.spread*(options.aim?.38:1),y:direction.y+(this.random()-.5)*gun.spread*(options.aim?.38:1),z:direction.z+(this.random()-.5)*gun.spread*(options.aim?.38:1)};const len=Math.hypot(dir.x,dir.y,dir.z);dir.x/=len;dir.y/=len;dir.z/=len;const result=this.trace(origin,dir,gun.range,a.id);if(result.type==='actor'&&!this.sameTeam(a,result.object)&&this.protectionRemaining(result.object)===0){const head=result.y>result.object.y+1.48,mult=head?(gun.pellets>1?1.2:1.6):1,falloff=gun.pellets>1?clamp(1-result.d/45,.35,1):clamp(1-Math.max(0,result.d-25)/200,.65,1),damage=gun.damage*(1+rarity*.12)*mult*falloff*(a.id?.78:1);this.damage(result.object,damage,a);if(!a.id)this.lastHit={time:this.time,amount:Math.round(damage),head,shield:result.object.shield>0};hit=true}if(result.type==='prop'){this.hurtProp(result.object,gun.damage)}if(result.type==='build'){result.object.hp-=gun.damage;if(result.object.hp<=0)this.notice('KONSTRUKCJA ZNISZCZONA')}if(n===0)this.tracers.push({actorId:a.id,from:origin,to:result,life:.08,player:a.id===0})}if(a.inventory[a.slot])a.inventory[a.slot].ammo=a.ammo;if(!a.id){if(hit)this.hitMarker=.15}return true}
  hurtProp(prop,amount){if(this.harvested.has(prop.id))return;prop.hp-=amount;if(prop.hp<=0)this.harvested.add(prop.id)}
 
  reloadActor(a){if(a.reload>0||a.ammo>=WEAPONS[a.weapon].mag||a.reserve<=0)return false;a.reload=WEAPONS[a.weapon].reload;return true}
@@ -248,6 +248,63 @@ class Match{
    z.duration=35;z.timer=35;this.notice('STREFA SIĘ KURCZY');
   }else{z.stage='wait';z.duration=z.r<=8?8:25;z.timer=z.duration}
  }
+ botLootScore(a,e){
+  if(e.taken||Math.abs(e.y-a.y)>=1.8)return 0;
+  if(e.type==='health')return a.hp<100?4+(100-a.hp)/25:0;
+  if(e.type==='shield')return a.shield<100?3+(100-a.shield)/50:0;
+  if(e.type==='ammo')return a.reserve<WEAPONS[a.weapon].mag*4?4:0;
+  if(e.type==='wood')return a.wood<200?1:0;
+  if(e.type==='weapon'){
+   const owned=a.inventory.find(g=>g.kind===e.kind),rarity=owned?.rarity??(a.weapon===e.kind?0:-1);
+   return e.rarity>rarity?2+e.rarity:0;
+  }
+  return 0;
+ }
+ botCanReachLoot(a,e){
+  const dx=e.x-a.x,dy=e.y+.2-(a.y+1),dz=e.z-a.z,len=Math.hypot(dx,dy,dz);
+  return len<.01||this.trace({x:a.x,y:a.y+1,z:a.z},{x:dx/len,y:dy/len,z:dz/len},len,a.id,false).d>=len-.1;
+ }
+ botPickup(a,e){
+  if(this.phase!=='play'||this.mode!=='squads'||!a.id||!a.alive||dist(a,e)>=2.4||!this.botLootScore(a,e)||!this.botCanReachLoot(a,e))return false;
+  if(this.player.alive&&this.sameTeam(a,this.player)&&dist(this.player,e)<2.6)return false;
+  if(!a.inventory.length){a.slot=0;a.inventory.push({kind:a.weapon,rarity:0,ammo:a.ammo,reserve:a.reserve})}
+  const current=a.inventory[a.slot];current.ammo=a.ammo;current.reserve=a.reserve;
+  if(e.type==='weapon'){
+   let slot=a.inventory.findIndex(g=>g.kind===e.kind);
+   if(slot<0){if(a.inventory.length>=5)return false;slot=a.inventory.length;a.inventory.push({kind:e.kind,rarity:e.rarity,ammo:WEAPONS[e.kind].mag,reserve:WEAPONS[e.kind].mag*3})}
+   else{a.inventory[slot].rarity=Math.max(a.inventory[slot].rarity,e.rarity);a.inventory[slot].reserve+=WEAPONS[e.kind].mag*2}
+   const candidate=a.inventory[slot],rank=g=>g.rarity*2+[1,3,2,2.5,2.5][g.kind];
+   if(slot===a.slot||rank(candidate)>rank(current)){
+    if(slot!==a.slot){a.reload=0;a.shots=null}a.slot=slot;a.weapon=candidate.kind;a.ammo=candidate.ammo;a.reserve=candidate.reserve;
+   }
+  }else if(e.type==='ammo'){a.reserve+=WEAPONS[a.weapon].mag*3;current.reserve=a.reserve}
+  else if(e.type==='wood')a.wood+=50;
+  else if(e.type==='shield')a.shield=Math.min(100,a.shield+50);
+  else if(e.type==='health')a.hp=Math.min(100,a.hp+50);
+  e.taken=true;a.lootTarget=null;a.route=null;
+  a.lastPickup={time:this.time,text:e.type==='weapon'?WEAPONS[e.kind].name:({ammo:'Amunicja',wood:'Drewno',shield:'Osłona',health:'Apteczka'})[e.type]};return true;
+ }
+ findBotLoot(a){
+  if(this.mode!=='squads')return null;
+  const leader=this.actors.find(b=>b.alive&&b.team===a.team);let best=null,score=0;
+  for(const e of this.loot){
+   const need=this.botLootScore(a,e),d=dist(a,e);
+   if(!need||d>10||Math.hypot(e.x-this.zone.x,e.z-this.zone.z)>this.zone.r-3||leader&&leader!==a&&dist(leader,e)>18)continue;
+   // Leave items within the player's immediate pickup range to the player.
+   if(this.player.alive&&this.sameTeam(a,this.player)&&dist(this.player,e)<2.6)continue;
+   const value=need/(1+d*.35);if(value<=score||!this.free(e.x,e.z,a.y,.34)||!this.botCanReachLoot(a,e))continue;
+   best=e;score=value;
+  }return best;
+ }
+ botBuildCover(a,target){
+  if(this.phase!=='play'||this.mode!=='squads'||!this.sameTeam(a,this.player)||!a.alive||!target?.alive||this.sameTeam(a,target)||!a.grounded||a.y>.1||a.wood<10||this.time<(a.nextCoverAt||0))return false;
+  const distance=dist(a,target);if(distance<10||distance>28||a.hp+a.shield>=120)return false;
+  const dx=target.x-a.x,dz=target.z-a.z,across=Math.abs(dz)>=Math.abs(dx);
+  const b={id:this.nextBuild,type:'wall',x:a.x+dx/distance*2.8,z:a.z+dz/distance*2.8,y:0,w:across?4:.18,d:across?.18:4,h:3,hp:200,rot:across?0:Math.PI/2,ownerId:a.id,team:a.team};
+  if(b.x<3||b.z<3||b.x>1021||b.z>1021||Math.hypot(b.x-this.zone.x,b.z-this.zone.z)>this.zone.r-2)return false;
+  if(blockNear(this.world,b.x,b.z,4).some(o=>boundsOverlap(b,o))||nearProps(this.world,b.x,b.z,6).some(o=>!this.harvested.has(o.id)&&boundsOverlap(b,propBounds(o)))||this.builds.some(o=>o.hp>0&&o.y<3&&boundsOverlap(b,o))||this.actors.some(o=>o.alive&&o.y<3&&inside(o.x,o.z,b,.4)))return false;
+  this.builds.push(b);this.nextBuild++;a.wood-=10;a.nextCoverAt=this.time+12;a.lastPickup={time:this.time,build:true,text:'Ściana · −10 drewna'};return true;
+ }
  botThink(a,dt){
   a.think-=dt;
   if(a.think<=0){
@@ -256,8 +313,15 @@ class Match{
    a.target=target;a.canSee=false;a.blocker=null;
    if(target&&d<30){const dx=target.x-a.x,dz=target.z-a.z,dy=target.y-a.y,len=Math.hypot(dx,dz,dy)||1;const shot=this.trace({x:a.x,y:a.y+1.45,z:a.z},{x:dx/len,y:dy/len,z:dz/len},len,a.id,false);a.canSee=shot.d>=len-.5;if(shot.type==='build'||shot.type==='prop')a.blocker=shot}
   }
+  if(this.mode==='squads'&&a.think>.34&&(!a.lootScanAt||this.time>=a.lootScanAt)){a.lootScanAt=this.time+.5;a.lootTarget=this.findBotLoot(a)}
   const target=a.target?.alive&&!this.sameTeam(a,a.target)?a.target:null,outside=Math.hypot(a.x-this.zone.x,a.z-this.zone.z)>this.zone.r-5;
+  if(a.lootTarget&&(a.lootTarget.taken||!this.botLootScore(a,a.lootTarget))){a.lootTarget=null;a.route=null}
+  if(!outside&&a.lootTarget)this.botPickup(a,a.lootTarget);
   if(target&&!outside&&dist(a,target)<28&&(a.canSee||a.blocker)){
+   if(a.canSee&&this.botBuildCover(a,target)){a.think=0;this.move(a,0,0,dt);return}
+   a.yaw=Math.atan2(target.x-a.x,target.z-a.z);
+   const cover=a.blocker?.type==='build'&&a.blocker.object.team===a.team;
+   if(cover){const side=a.id%2?1:-1;this.move(a,Math.cos(a.yaw)*side*1.8*dt,-Math.sin(a.yaw)*side*1.8*dt,dt);return}
    const point=a.canSee?{x:target.x,y:target.y+1.45,z:target.z}:a.blocker,dx=point.x-a.x,dz=point.z-a.z,dy=point.y-(a.y+1.45),len=Math.hypot(dx,dz,dy)||1;
    a.yaw=Math.atan2(dx,dz);
    if(a.ammo>0){const miss=a.canSee?.055:.005;this.fire(a,{x:dx/len+(this.random()-.5)*miss,y:dy/len+(this.random()-.5)*miss,z:dz/len+(this.random()-.5)*miss})}
@@ -268,7 +332,9 @@ class Match{
   const leader=this.mode==='squads'?this.actors.find(b=>b.alive&&b.team===a.team):null;
   const regroup=leader&&leader!==a&&(!target||dist(a,target)>32);
   const formation=regroup?{x:leader.x+Math.sin(a.id)*4,z:leader.z+Math.cos(a.id)*4}:null;
-  const rawGoal=outside?{x:this.zone.x,z:this.zone.z}:formation||target||{x:this.zone.x+Math.sin(a.id)*8,z:this.zone.z+Math.cos(a.id)*8};
+  const lootGoal=!outside&&(!target||!a.canSee&&dist(a,target)>15)?a.lootTarget:null;
+  if(a.routeLoot!==lootGoal){a.route=null;a.routeLoot=lootGoal}
+  const rawGoal=outside?{x:this.zone.x,z:this.zone.z}:lootGoal||formation||target||{x:this.zone.x+Math.sin(a.id)*8,z:this.zone.z+Math.cos(a.id)*8};
   const goal=this.safePoint(rawGoal.x,rawGoal.z);if(dist(a,goal)<1){this.move(a,0,0,dt);return}
   // Retain a route until it is finished, the target moves, or the actor gets stuck.
   // Recreating it every two seconds sent bots back to the previous junction.
@@ -283,7 +349,7 @@ class Match{
   if(len>.1){a.yaw=Math.atan2(dx,dz);this.move(a,dx/len*3*dt,dz/len*3*dt,dt)}else this.move(a,0,0,dt);
   if(Math.hypot(a.x-oldX,a.z-oldZ)<dt*.3){a.stuckTime=(a.stuckTime||0)+dt;const side=a.id%2?1:-1;this.move(a,-dz/(len||1)*side*dt,dx/(len||1)*side*dt,0)}else a.stuckTime=0;
  }
- update(dt,input={}){if(this.phase!=='play')return;dt=Math.min(.05,Math.max(0,dt));this.time+=dt;this.buildCooldown=Math.max(0,this.buildCooldown-dt);this.updateZone(dt);this.hitMarker=Math.max(0,(this.hitMarker||0)-dt);for(const a of this.actors){advanceShots(a,dt);a.flash=Math.max(0,a.flash-dt);a.cooldown=Math.max(0,a.cooldown-dt);if(a.reload>0){a.reload-=dt;if(a.reload<=0){const n=Math.min(WEAPONS[a.weapon].mag-a.ammo,a.reserve);a.ammo+=n;a.reserve-=n;if(!a.id){a.inventory[a.slot].ammo=a.ammo;a.inventory[a.slot].reserve=a.reserve}}}if(a.alive&&Math.hypot(a.x-this.zone.x,a.z-this.zone.z)>this.zone.r)this.damage(a,(2+this.zone.index*1.5)*dt,null,true)}if(this.phase!=='play')return;this.updateRespawns();
+ update(dt,input={}){if(this.phase!=='play')return;dt=Math.min(.05,Math.max(0,dt));this.time+=dt;this.buildCooldown=Math.max(0,this.buildCooldown-dt);this.updateZone(dt);this.hitMarker=Math.max(0,(this.hitMarker||0)-dt);for(const a of this.actors){advanceShots(a,dt);a.flash=Math.max(0,a.flash-dt);a.cooldown=Math.max(0,a.cooldown-dt);if(a.reload>0){a.reload-=dt;if(a.reload<=0){const n=Math.min(WEAPONS[a.weapon].mag-a.ammo,a.reserve);a.ammo+=n;a.reserve-=n;if(a.inventory[a.slot]){a.inventory[a.slot].ammo=a.ammo;a.inventory[a.slot].reserve=a.reserve}}}if(a.alive&&Math.hypot(a.x-this.zone.x,a.z-this.zone.z)>this.zone.r)this.damage(a,(2+this.zone.index*1.5)*dt,null,true)}if(this.phase!=='play')return;this.updateRespawns();
  const a=this.player;a.aimPose=!!input.aim;a.viewPitch=input.pitch||0;a.yaw=input.yaw??a.yaw;const f=input.forward||0,s=input.side||0,n=Math.max(1,Math.hypot(f,s)),speed=input.aim?2.3:input.sprint?6:4,targetX=(Math.sin(a.yaw)*f-Math.cos(a.yaw)*s)/n*speed,targetZ=(Math.cos(a.yaw)*f+Math.sin(a.yaw)*s)/n*speed,blend=1-Math.exp(-dt*20);a.vx+=(targetX-a.vx)*blend;a.vz+=(targetZ-a.vz)*blend;this.move(a,a.vx*dt,a.vz*dt,dt,!!input.jump);for(const bot of this.actors)if(this.phase==='play'&&bot.id&&bot.alive)this.botThink(bot,dt);this.preview=this.buildMode?this.previewBuild():null;for(const t of this.tracers)t.life-=dt;this.tracers=this.tracers.filter(t=>t.life>0);for(const e of this.events)e.life-=dt;this.events=this.events.filter(e=>e.life>0);for(const e of this.feed)e.life-=dt;this.feed=this.feed.filter(e=>e.life>0).slice(0,4);this.builds=this.builds.filter(b=>b.hp>0)
  }
 }

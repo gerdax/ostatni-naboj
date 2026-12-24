@@ -73,6 +73,7 @@ function updateUI(){
   const row=document.createElement('div');row.className='team-member'+(member.alive?'':' eliminated');
   const label=document.createElement('span');label.textContent=(member.id?member.name:'Ty')+(member.alive?(match.protectionRemaining(member)>0?' · OCHRONA '+Math.ceil(match.protectionRemaining(member))+' s':''):match.respawnRemaining(member)!=null?' · '+Math.ceil(match.respawnRemaining(member))+' s':' · POZA GRĄ');row.append(label);
   for(const [stat,color]of [['hp','health'],['shield','shield']]){const track=document.createElement('i'),fill=document.createElement('em');track.className='team-bar '+color;fill.style.width=(member.alive?Math.ceil(member[stat]):0)+'%';track.append(fill);row.append(track)}
+  if(member.alive&&member.lastPickup&&match.time-member.lastPickup.time<3){const item=document.createElement('small');item.className='team-pickup';item.textContent=(member.lastPickup.build?'':'+ ')+member.lastPickup.text;row.append(item)}
   row.title=member.alive?Math.ceil(member.hp)+' zdrowia · '+Math.ceil(member.shield)+' osłony':'Wyeliminowany';$('teamRoster').append(row);
  }}
  const watching=match.phase==='play'&&!match.player.alive,ally=watching?match.teammates().find(a=>a.alive):null;

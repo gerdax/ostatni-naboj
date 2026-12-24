@@ -47,3 +47,5 @@
 .bot-name.protected{border:1px solid #f3d87a;color:#fff0ac;box-shadow:0 0 10px #f3d87a55}
 
 #spectatorHint.respawn-protection{bottom:250px}@media(pointer:coarse) and (min-height:501px){#spectatorHint.respawn-protection{bottom:420px}}@media(pointer:coarse) and (max-height:500px){#spectatorHint.respawn-protection{bottom:210px}}
+
+.team-pickup{display:block;color:#9cf4e8;font-size:9px;line-height:1.2}.team-match #killFeed{top:470px}@media(max-width:800px){.team-match #killFeed{top:400px}}@media(pointer:coarse) and (max-height:500px){.team-pickup{font-size:7px}.team-match #killFeed{top:225px}}

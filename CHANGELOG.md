@@ -1,5 +1,14 @@
 # Historia zmian
 
+## 1.4.0
+
+- Sojusznicy budują ściany za 10 drewna, gdy są osłabieni i walczą z przeciwnikiem. Budowa nie blokuje innych postaci, a boty obchodzą własne osłony zamiast je niszczyć.
+
+- Boty w drużynach podchodzą do potrzebnego wyposażenia i zbierają broń, amunicję, drewno, zdrowie i osłonę.
+- Nie zbierają zużywalnych przedmiotów przy pełnych zapasach ani rzeczy przez ściany. Pozostawiają przedmioty w zasięgu ręki gracza.
+- Walka, powrót do strefy i bliskość lidera mają pierwszeństwo przed szukaniem łupów.
+- Ulepszona broń i zebrane zapasy zostają po odrodzeniu. Panel drużyny pokazuje ostatnio zebrany przedmiot.
+
 ## 1.3.1 — 2026-12-24
 
 - Gracz i boty zachowują po odrodzeniu broń, amunicję, drewno i cały ekwipunek sprzed śmierci.
