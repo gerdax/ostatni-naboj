@@ -1,5 +1,12 @@
 # Historia zmian
 
+## 1.3.0 — 2026-12-24
+
+- W trybie drużynowym gracz i wszystkie boty odradzają się po 10 sekundach, jeśli żyje członek ich drużyny.
+- Odliczanie w panelu drużyny i podczas obserwowania sojusznika.
+- Powrót przy sojuszniku, z pełnym zdrowiem, 50 osłony i podstawowym wyposażeniem.
+- Eliminacja całej drużyny anuluje jej odrodzenia; pauza zatrzymuje odliczanie. Solo bez zmian.
+
 ## 1.2.0 — 2026-12-24
 
 - Tryb drużynowy: 6 zespołów po 4 osoby, z 3 botami u boku gracza.
