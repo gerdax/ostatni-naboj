@@ -1,5 +1,14 @@
 # Historia zmian
 
+## 1.2.0 — 2026-12-24
+
+- Tryb drużynowy: 6 zespołów po 4 osoby, z 3 botami u boku gracza.
+- Sojusznicy nie atakują się i nie otrzymują obrażeń od swojej drużyny.
+- Wspólny start, podążanie za liderem, turkusowe oznaczenia, minimapa i panel zdrowia drużyny.
+- Po eliminacji gracza obserwowanie sojusznika; wynik dopiero po eliminacji całej drużyny lub jej zwycięstwie.
+- Wybór Solo / Drużyny zapamiętywany na urządzeniu, także na telefonie.
+
+
 Numeracja: MAJOR.MINOR.PATCH. PATCH oznacza poprawki błędów, MINOR nowe funkcje,
 a MAJOR duże zmiany, które zmieniają dotychczasowe zasady lub kompatybilność.
 Każda opublikowana wersja otrzymuje tag `vX.Y.Z` i wydanie GitHub Release.
