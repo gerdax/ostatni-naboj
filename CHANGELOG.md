@@ -2,6 +2,8 @@
 
 ## 1.3.1 — 2026-12-24
 
+- Gracz i boty zachowują po odrodzeniu broń, amunicję, drewno i cały ekwipunek sprzed śmierci.
+- W trybie drużynowym nie upuszczają kopii zachowanego wyposażenia.
 - Gracz i boty otrzymują 3 sekundy ochrony przed wszystkimi obrażeniami po odrodzeniu.
 - Odliczanie ochrony na ekranie i w panelu drużyny, złote oznaczenie nad chronionymi botami.
 - Pauza zatrzymuje ochronę. Trafienia w chronione postaci nie pokazują zadanych obrażeń.
