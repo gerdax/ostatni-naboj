@@ -1,5 +1,12 @@
 # Historia zmian
 
+## 1.5.0
+
+- Sojusznicy budują rampę i podpartą nią podłogę, aby zdobyć wyższą pozycję w walce.
+- Para konstrukcji kosztuje 20 drewna; bot wchodzi po rampie na podłogę. Ściany osłonowe pozostają dostępne.
+- Sprawdzanie przeszkód, postaci, granic mapy i strefy; bez budowania w powietrzu ani powielania konstrukcji.
+- Przerwanie wejścia po zniszczeniu konstrukcji lub podczas ucieczki ze strefy.
+
 ## 1.4.0
 
 - Sojusznicy budują ściany za 10 drewna, gdy są osłabieni i walczą z przeciwnikiem. Budowa nie blokuje innych postaci, a boty obchodzą własne osłony zamiast je niszczyć.

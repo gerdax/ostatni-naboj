@@ -146,7 +146,7 @@ class Match{
    point=point||this.safePoint(center.x,center.z);
    const loadout=a.deathLoadout;
    const keep={skin:a.skin,name:a.name,team:a.team,kills:a.kills};
-   Object.assign(a,actor(a.id,point.x,point.z,this.random),keep,{nextCoverAt:0,lootTarget:null,routeLoot:null,lootScanAt:0,lastPickup:null,respawnAt:null,protectedUntil:this.time+3,target:null,canSee:false,blocker:null,routeGoal:null,stuckTime:0,gait:null,shots:null,fireHold:0,aimPose:false,viewPitch:0});
+   Object.assign(a,actor(a.id,point.x,point.z,this.random),keep,{nextPlatformAt:0,platformRoute:null,nextCoverAt:0,lootTarget:null,routeLoot:null,lootScanAt:0,lastPickup:null,respawnAt:null,protectedUntil:this.time+3,target:null,canSee:false,blocker:null,routeGoal:null,stuckTime:0,gait:null,shots:null,fireHold:0,aimPose:false,viewPitch:0});
    if(loadout)Object.assign(a,loadout);a.deathLoadout=null;
    if(!a.id){this.playerElimination=null;this.lastDamage=null;this.lastHit=null;this.hitMarker=0;this.buildMode=false;this.notice('ODRODZENIE · 3 SEKUNDY OCHRONY')}
   }
@@ -305,6 +305,29 @@ class Match{
   if(blockNear(this.world,b.x,b.z,4).some(o=>boundsOverlap(b,o))||nearProps(this.world,b.x,b.z,6).some(o=>!this.harvested.has(o.id)&&boundsOverlap(b,propBounds(o)))||this.builds.some(o=>o.hp>0&&o.y<3&&boundsOverlap(b,o))||this.actors.some(o=>o.alive&&o.y<3&&inside(o.x,o.z,b,.4)))return false;
   this.builds.push(b);this.nextBuild++;a.wood-=10;a.nextCoverAt=this.time+12;a.lastPickup={time:this.time,build:true,text:'Ściana · −10 drewna'};return true;
  }
+ botBuildPlatform(a,target){
+  if(this.phase!=='play'||this.mode!=='squads'||!this.sameTeam(a,this.player)||!a.alive||!a.grounded||a.y>.1||a.wood<20||a.platformRoute||this.time<(a.nextPlatformAt||0)||!target?.alive||this.sameTeam(a,target)||a.hp+a.shield<120)return false;
+  const distance=dist(a,target);if(distance<12||distance>40)return false;
+  const dx=target.x-a.x,dz=target.z-a.z,alongX=Math.abs(dx)>Math.abs(dz),sx=alongX?Math.sign(dx):0,sz=alongX?0:Math.sign(dz),rot=Math.atan2(sx,sz);
+  const ramp={id:this.nextBuild,type:'ramp',x:a.x+sx*3.2,z:a.z+sz*3.2,y:0,w:4,d:4,h:3,hp:200,rot,ownerId:a.id,team:a.team};
+  const floor={...ramp,id:this.nextBuild+1,type:'floor',x:ramp.x+sx*4,z:ramp.z+sz*4,y:3,h:.16,rot:0};
+  for(const b of [ramp,floor]){
+   if(b.x<3||b.z<3||b.x>1021||b.z>1021||Math.hypot(b.x-this.zone.x,b.z-this.zone.z)>this.zone.r-5)return false;
+   if(blockNear(this.world,b.x,b.z,4).some(o=>b.y<o.h&&boundsOverlap(b,o))||nearProps(this.world,b.x,b.z,6).some(o=>!this.harvested.has(o.id)&&b.y<o.h&&boundsOverlap(b,propBounds(o)))||this.builds.some(o=>o.hp>0&&o.y<b.y+b.h+.1&&o.y+o.h>b.y-.1&&boundsOverlap(b,o)))return false;
+   if(this.actors.some(o=>o.alive&&o.y+1.75>b.y-.12&&o.y<b.y+b.h&&inside(o.x,o.z,b,.4)))return false;
+  }
+  // The ramp rests on the ground; the adjoining floor touches its upper edge.
+  this.builds.push(ramp,floor);this.nextBuild+=2;a.wood-=20;a.nextPlatformAt=this.time+18;
+  a.platformRoute={ids:[ramp.id,floor.id],expires:this.time+10,points:[{x:ramp.x-sx*2.15,z:ramp.z-sz*2.15},{x:ramp.x+sx*1.95,z:ramp.z+sz*1.95},{x:floor.x,z:floor.z}]};
+  a.route=null;a.lastPickup={time:this.time,build:true,text:'Rampa + podłoga · −20 drewna'};return true;
+ }
+ botFollowPlatform(a,dt){
+  const plan=a.platformRoute;if(!plan)return false;
+  if(this.time>plan.expires||plan.ids.some(id=>!this.builds.some(b=>b.id===id&&b.hp>0))){a.platformRoute=null;return false}
+  while(plan.points.length&&dist(a,plan.points[0])<.18)plan.points.shift();
+  if(!plan.points.length){a.platformRoute=null;return false}
+  const p=plan.points[0],dx=p.x-a.x,dz=p.z-a.z,len=Math.hypot(dx,dz);a.yaw=Math.atan2(dx,dz);this.move(a,dx/len*Math.min(3*dt,len),dz/len*Math.min(3*dt,len),dt);return true;
+ }
  botThink(a,dt){
   a.think-=dt;
   if(a.think<=0){
@@ -315,9 +338,12 @@ class Match{
   }
   if(this.mode==='squads'&&a.think>.34&&(!a.lootScanAt||this.time>=a.lootScanAt)){a.lootScanAt=this.time+.5;a.lootTarget=this.findBotLoot(a)}
   const target=a.target?.alive&&!this.sameTeam(a,a.target)?a.target:null,outside=Math.hypot(a.x-this.zone.x,a.z-this.zone.z)>this.zone.r-5;
+  if(outside)a.platformRoute=null;
+  if(!outside&&this.botFollowPlatform(a,dt))return;
   if(a.lootTarget&&(a.lootTarget.taken||!this.botLootScore(a,a.lootTarget))){a.lootTarget=null;a.route=null}
   if(!outside&&a.lootTarget)this.botPickup(a,a.lootTarget);
   if(target&&!outside&&dist(a,target)<28&&(a.canSee||a.blocker)){
+   if(a.canSee&&this.botBuildPlatform(a,target)){this.move(a,0,0,dt);return}
    if(a.canSee&&this.botBuildCover(a,target)){a.think=0;this.move(a,0,0,dt);return}
    a.yaw=Math.atan2(target.x-a.x,target.z-a.z);
    const cover=a.blocker?.type==='build'&&a.blocker.object.team===a.team;
