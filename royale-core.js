@@ -95,8 +95,8 @@ function updateGait(a,dx,dz,dt,floor,impact){
 }
 class Match{
  constructor(options={}){this.world=options.world||createWorld();this.random=rng(options.seed||Date.now());this.botCount=options.bots??23;this.mode=options.mode==='squads'?'squads':'solo';this.reset()}
- reset(){this.harvested=new Set();for(const prop of this.world.props)prop.hp=prop.type==='car'?100:80;this.phase='ready';this.time=0;this.actors=[];this.loot=[];this.builds=[];this.tracers=[];this.feed=[];this.events=[];this.buildMode=false;this.buildType='wall';this.buildRotation=0;this.nextBuild=1;this.shootTimer=0;this.zone={x:507,z:507,r:180,fromX:507,fromZ:507,fromR:180,toX:507,toZ:507,toR:180,index:0,stage:'wait',timer:35,duration:35};this.player=actor(0,507,507,this.random);this.actors.push(this.player);for(let i=1;i<=this.botCount;i++){const pos=this.spawnPoint(45,155);const bot=actor(i,pos.x,pos.z,this.random);bot.weapon=i%WEAPONS.length;bot.ammo=WEAPONS[bot.weapon].mag;this.actors.push(bot)}for(let i=0;i<95;i++){const pos=this.spawnPoint(5,170);this.addLoot(i%5===0?'weapon':i%5===1?'ammo':i%5===2?'wood':i%5===3?'shield':'health',pos,Math.floor(this.random()*5),Math.min(3,Math.floor(this.random()*4)))}for(let i=0;i<3;i++)this.addLoot('weapon',{x:507+(i+1)*1.2,z:510},i+1,i%3+1);this.addLoot('wood',{x:505,z:509});this.addLoot('shield',{x:506,z:510});this.buildCooldown=0;this.lastDamage=null;this.lastHit=null;this.hitMarker=0;this.preview=null;this.result=null;this.playerElimination=null;for(const a of this.actors)a.team=a.id}
- spawnPoint(min,max){for(let i=0;i<500;i++){const a=this.random()*TAU,r=min+this.random()*(max-min),x=515+Math.cos(a)*r,z=515+Math.sin(a)*r;if(this.free(x,z,0,.5)&&!this.actors.some(o=>dist(o,{x,z})<3))return{x,z}}return{x:507,z:483}}
+ reset(){this.squadOrder={type:'follow',issued:false,serial:0,point:null};this.teamPing=null;this.harvested=new Set();for(const prop of this.world.props)prop.hp=prop.type==='car'?100:80;this.phase='ready';this.time=0;this.actors=[];this.loot=[];this.builds=[];this.tracers=[];this.feed=[];this.events=[];this.buildMode=false;this.buildType='wall';this.buildRotation=0;this.nextBuild=1;this.shootTimer=0;this.zone={x:507,z:507,r:180,fromX:507,fromZ:507,fromR:180,toX:507,toZ:507,toR:180,index:0,stage:'wait',timer:35,duration:35};this.player=actor(0,507,507,this.random);this.actors.push(this.player);for(let i=1;i<=this.botCount;i++){const pos=this.spawnPoint(45,155);const bot=actor(i,pos.x,pos.z,this.random);bot.weapon=i%WEAPONS.length;bot.ammo=WEAPONS[bot.weapon].mag;this.actors.push(bot)}for(let i=0;i<95;i++){const pos=this.spawnPoint(5,170);this.addLoot(i%5===0?'weapon':i%5===1?'ammo':i%5===2?'wood':i%5===3?'shield':'health',pos,Math.floor(this.random()*5),Math.min(3,Math.floor(this.random()*4)))}for(let i=0;i<3;i++)this.addLoot('weapon',{x:507+(i+1)*1.2,z:510},i+1,i%3+1);this.addLoot('wood',{x:505,z:509});this.addLoot('shield',{x:506,z:510});const chestRandom=rng(6136);for(let i=0;i<18;i++)this.addLoot('chest',this.spawnPoint(18,155,chestRandom),0,1);this.buildCooldown=0;this.lastDamage=null;this.lastHit=null;this.hitMarker=0;this.preview=null;this.result=null;this.playerElimination=null;for(const a of this.actors)a.team=a.id}
+ spawnPoint(min,max,random=this.random){for(let i=0;i<500;i++){const a=random()*TAU,r=min+random()*(max-min),x=515+Math.cos(a)*r,z=515+Math.sin(a)*r;if(this.free(x,z,0,.5)&&!this.actors.some(o=>dist(o,{x,z})<3))return{x,z}}return{x:507,z:483}}
  start(playerSkin=this.player.skin,skinIds=root.RoyaleSkins?.list||[],mode=this.mode){
   this.mode=mode==='squads'?'squads':'solo';this.setupTeams();
   const names=new Map(skinIds.map(s=>typeof s==='string'?[s,root.RoyaleSkins?.get(s).name||s]:[s.id,s.name]));
@@ -127,6 +127,40 @@ class Match{
  sameTeam(a,b){return !!a&&!!b&&a!==b&&this.mode==='squads'&&a.team===b.team}
  livingTeams(){return new Set(this.actors.filter(a=>a.alive).map(a=>a.team))}
  teammates(){return this.actors.filter(a=>a===this.player||this.sameTeam(a,this.player))}
+ issueOrder(type){
+  if(this.phase!=='play'||this.mode!=='squads'||!this.player.alive||!['follow','defend','collect','build'].includes(type))return false;
+  const p=this.safePoint(this.player.x,this.player.z);
+  this.teamPing=null;this.squadOrder={type,issued:true,serial:this.squadOrder.serial+1,point:{...p},yaw:this.player.yaw};
+  for(const a of this.teammates())if(a.id){a.route=null;a.routeGoal=null;a.platformRoute=null;a.lootTarget=null;a.lootScanAt=0;a.nextOrderBuildTry=0;a.think=0;a.target=null}
+  this.notice('ROZKAZ: '+({follow:'ZA MNĄ',defend:'BROŃ TEGO MIEJSCA',collect:'ZBIERAJ',build:'BUDUJ'})[type]);return true;
+ }
+ botOrder(a){return this.sameTeam(a,this.player)&&this.squadOrder.issued?this.squadOrder:null}
+ orderAnchor(){
+  const o=this.squadOrder,leader=this.player,ping=this.getPing();
+  let p=o.issued&&['defend','build'].includes(o.type)?o.point:ping?.type==='place'?ping:leader;
+  const d=Math.hypot(p.x-this.zone.x,p.z-this.zone.z),r=Math.max(0,this.zone.r-6),scale=Math.min(1,r/(d||1));
+  return this.safePoint(this.zone.x+(p.x-this.zone.x)*scale,this.zone.z+(p.z-this.zone.z)*scale);
+ }
+ markTarget(origin,dir){
+  if(this.phase!=='play'||!this.player.alive||![origin.x,origin.y,origin.z,dir.x,dir.y,dir.z].every(Number.isFinite))return false;
+  const len=Math.hypot(dir.x,dir.y,dir.z);if(len<.01)return false;
+  const hit=this.trace(origin,{x:dir.x/len,y:dir.y/len,z:dir.z/len},100,this.player.id);
+  const enemy=hit.type==='actor'&&!this.sameTeam(this.player,hit.object)?hit.object:null;
+  this.teamPing={type:enemy?'enemy':'place',actorId:enemy?.id??null,x:hit.x,y:Math.max(0,hit.y),z:hit.z,expires:this.time+12};
+  for(const a of this.teammates())if(a.id){a.think=0;a.route=null}
+  this.notice(enemy?'OZNACZONY WRÓG: '+(enemy.name||'Przeciwnik'):'OZNACZONO MIEJSCE');return true;
+ }
+ getPing(){
+  const p=this.teamPing;if(!p||this.time>=p.expires)return null;
+  if(p.actorId!=null){const a=this.actors.find(a=>a.id===p.actorId&&a.alive);return a?{...p,x:a.x,y:a.y+2.3,z:a.z}:null}return p;
+ }
+ openChest(e,a=this.player){
+  if(this.phase!=='play'||!a.alive||e.type!=='chest'||e.taken||dist(a,e)>=(a.id?2.4:2.6)||Math.abs(a.y-e.y)>1.8||!this.botCanReachLoot(a,e))return false;
+  e.taken=true;
+  const kind=Math.floor(this.random()*WEAPONS.length),rarity=1+Math.floor(this.random()*3),types=['weapon','ammo',this.random()<.5?'health':'shield','wood'];
+  types.forEach((type,i)=>{const angle=i*Math.PI/2,p=this.safePoint(e.x+Math.cos(angle)*.9,e.z+Math.sin(angle)*.9);this.addLoot(type,{...p,y:e.y},kind,type==='weapon'?rarity:0)});
+  a.lastPickup={time:this.time,text:'Skrzynia z łupami'};a.lootTarget=null;a.route=null;if(!a.id)this.notice('SKRZYNIA OTWARTA · ZBIERZ ŁUPY');return true;
+ }
  protectionRemaining(a){return a.alive?Math.max(0,(a.protectedUntil||0)-this.time-1e-8):0}
  respawnRemaining(a){return !a.alive&&a.respawnAt!=null?Math.max(0,a.respawnAt-this.time):null}
  updateRespawns(){
@@ -216,7 +250,7 @@ class Match{
   }return best;
  }
 
- pickup(){const e=this.nearestLoot(),a=this.player;if(this.phase!=='play'||!e)return false;if(e.type==='weapon'){const slot=a.inventory.findIndex(g=>g.kind===e.kind);if(slot>=0){a.inventory[slot].rarity=Math.max(a.inventory[slot].rarity,e.rarity);a.inventory[slot].reserve+=WEAPONS[e.kind].mag*2;if(slot===a.slot)a.reserve=a.inventory[slot].reserve;this.selectSlot(slot)}else{if(a.inventory.length>=5)return false;a.inventory.push({kind:e.kind,rarity:e.rarity,ammo:WEAPONS[e.kind].mag,reserve:WEAPONS[e.kind].mag*3});this.selectSlot(a.inventory.length-1)}}else if(e.type==='ammo'){a.reserve+=WEAPONS[a.weapon].mag*3;a.inventory[a.slot].reserve=a.reserve}else if(e.type==='wood')a.wood+=50;else if(e.type==='shield'){if(a.shield>=100)return false;a.shield=Math.min(100,a.shield+50)}else if(e.type==='health'){if(a.hp>=100)return false;a.hp=Math.min(100,a.hp+50)}e.taken=true;this.notice(e.type==='weapon'?'PODNIESIONO: '+WEAPONS[e.kind].name:e.type==='wood'?'+50 DREWNA':e.type==='shield'?'+50 OSŁONY':e.type==='health'?'+50 ZDROWIA':'UZUPEŁNIONO AMUNICJĘ');return true}
+ pickup(){const e=this.nearestLoot(),a=this.player;if(this.phase!=='play'||!e)return false;if(e.type==='chest')return this.openChest(e,a);if(e.type==='weapon'){const slot=a.inventory.findIndex(g=>g.kind===e.kind);if(slot>=0){a.inventory[slot].rarity=Math.max(a.inventory[slot].rarity,e.rarity);a.inventory[slot].reserve+=WEAPONS[e.kind].mag*2;if(slot===a.slot)a.reserve=a.inventory[slot].reserve;this.selectSlot(slot)}else{if(a.inventory.length>=5)return false;a.inventory.push({kind:e.kind,rarity:e.rarity,ammo:WEAPONS[e.kind].mag,reserve:WEAPONS[e.kind].mag*3});this.selectSlot(a.inventory.length-1)}}else if(e.type==='ammo'){a.reserve+=WEAPONS[a.weapon].mag*3;a.inventory[a.slot].reserve=a.reserve}else if(e.type==='wood')a.wood+=50;else if(e.type==='shield'){if(a.shield>=100)return false;a.shield=Math.min(100,a.shield+50)}else if(e.type==='health'){if(a.hp>=100)return false;a.hp=Math.min(100,a.hp+50)}e.taken=true;this.notice(e.type==='weapon'?'PODNIESIONO: '+WEAPONS[e.kind].name:e.type==='wood'?'+50 DREWNA':e.type==='shield'?'+50 OSŁONY':e.type==='health'?'+50 ZDROWIA':'UZUPEŁNIONO AMUNICJĘ');return true}
  previewBuild(){const a=this.player,rot=this.buildRotation*Math.PI/2,x=Math.round((a.x+Math.sin(a.yaw)*4)/4)*4,z=Math.round((a.z+Math.cos(a.yaw)*4)/4)*4,y=Math.max(0,Math.round(a.y/3)*3),wall=this.buildType==='wall',across=(this.buildRotation%2)===0;const b={type:this.buildType,x,z,y,rot,w:wall?(across?4:.18):4,d:wall?(across?.18:4):4,h:wall?3:this.buildType==='ramp'?3:.16,hp:200,id:this.nextBuild};let reason='';if(a.wood<10)reason='BRAK DREWNA';if(x<3||z<3||x>1021||z>1021)reason='POZA MAPĄ';if(blockNear(this.world,x,z,4).some(o=>y<o.h&&Math.abs(o.x-x)<7+b.w/2&&Math.abs(o.z-z)<7+b.d/2))reason='BUDYNEK BLOKUJE MIEJSCE';if(this.builds.some(o=>o.hp>0&&o.type===b.type&&Math.abs(o.x-x)<.1&&Math.abs(o.z-z)<.1&&Math.abs(o.y-y)<.1&&(o.rot===rot||b.type==='floor'||b.type==='wall'&&Math.abs(Math.sin(o.rot-rot))<.01)))reason='JUŻ ZBUDOWANO';if(this.actors.some(o=>o.alive&&wall&&inside(o.x,o.z,b,.4)&&o.y<b.y+3&&o.y+1.75>b.y))reason='POSTAĆ STOI W TYM MIEJSCU';if(nearProps(this.world,x,z,6).some(e=>!this.harvested.has(e.id)&&y<e.h&&boundsOverlap(b,propBounds(e))))reason='PRZESZKODA BLOKUJE MIEJSCE';if(y>0&&!this.builds.some(o=>o.hp>0&&Math.hypot(o.x-x,o.z-z)<6&&Math.abs((o.type==='ramp'?o.y+3:o.y)-y)<.2))reason='BRAK PODPARCIA';return{...b,valid:!reason,reason}}
  placeBuild(){if(this.phase!=='play'||!this.player.alive||!this.buildMode||this.buildCooldown>0)return false;const b=this.previewBuild();if(!b.valid){this.notice(b.reason);return false}this.player.wood-=10;this.builds.push({...b,id:this.nextBuild++});this.buildCooldown=.18;return true}
  removeBuild(direction=null){
@@ -250,6 +284,7 @@ class Match{
  }
  botLootScore(a,e){
   if(e.taken||Math.abs(e.y-a.y)>=1.8)return 0;
+  if(e.type==='chest')return 3;
   if(e.type==='health')return a.hp<100?4+(100-a.hp)/25:0;
   if(e.type==='shield')return a.shield<100?3+(100-a.shield)/50:0;
   if(e.type==='ammo')return a.reserve<WEAPONS[a.weapon].mag*4?4:0;
@@ -267,6 +302,7 @@ class Match{
  botPickup(a,e){
   if(this.phase!=='play'||this.mode!=='squads'||!a.id||!a.alive||dist(a,e)>=2.4||!this.botLootScore(a,e)||!this.botCanReachLoot(a,e))return false;
   if(this.player.alive&&this.sameTeam(a,this.player)&&dist(this.player,e)<2.6)return false;
+  if(e.type==='chest')return this.openChest(e,a);
   if(!a.inventory.length){a.slot=0;a.inventory.push({kind:a.weapon,rarity:0,ammo:a.ammo,reserve:a.reserve})}
   const current=a.inventory[a.slot];current.ammo=a.ammo;current.reserve=a.reserve;
   if(e.type==='weapon'){
@@ -286,10 +322,11 @@ class Match{
  }
  findBotLoot(a){
   if(this.mode!=='squads')return null;
-  const leader=this.actors.find(b=>b.alive&&b.team===a.team);let best=null,score=0;
+  const leader=this.actors.find(b=>b.alive&&b.team===a.team),order=this.botOrder(a),anchor=order?this.orderAnchor():leader;let best=null,score=0;
   for(const e of this.loot){
    const need=this.botLootScore(a,e),d=dist(a,e);
-   if(!need||d>10||Math.hypot(e.x-this.zone.x,e.z-this.zone.z)>this.zone.r-3||leader&&leader!==a&&dist(leader,e)>18)continue;
+   if(order&&(order.type==='follow'&&d>2.4||order.type==='defend'&&dist(anchor,e)>8||order.type==='build'&&e.type!=='wood'&&e.type!=='chest'))continue;
+   if(!need||d>(order?.type==='collect'?18:10)||Math.hypot(e.x-this.zone.x,e.z-this.zone.z)>this.zone.r-3||anchor&&anchor!==a&&dist(anchor,e)>(order?.type==='collect'?28:18))continue;
    // Leave items within the player's immediate pickup range to the player.
    if(this.player.alive&&this.sameTeam(a,this.player)&&dist(this.player,e)<2.6)continue;
    const value=need/(1+d*.35);if(value<=score||!this.free(e.x,e.z,a.y,.34)||!this.botCanReachLoot(a,e))continue;
@@ -305,8 +342,8 @@ class Match{
   if(blockNear(this.world,b.x,b.z,4).some(o=>boundsOverlap(b,o))||nearProps(this.world,b.x,b.z,6).some(o=>!this.harvested.has(o.id)&&boundsOverlap(b,propBounds(o)))||this.builds.some(o=>o.hp>0&&o.y<3&&boundsOverlap(b,o))||this.actors.some(o=>o.alive&&o.y<3&&inside(o.x,o.z,b,.4)))return false;
   this.builds.push(b);this.nextBuild++;a.wood-=10;a.nextCoverAt=this.time+12;a.lastPickup={time:this.time,build:true,text:'Ściana · −10 drewna'};return true;
  }
- botBuildPlatform(a,target){
-  if(this.phase!=='play'||this.mode!=='squads'||!this.sameTeam(a,this.player)||!a.alive||!a.grounded||a.y>.1||a.wood<20||a.platformRoute||this.time<(a.nextPlatformAt||0)||!target?.alive||this.sameTeam(a,target)||a.hp+a.shield<120)return false;
+ botBuildPlatform(a,target,ordered=false){
+  if(this.phase!=='play'||this.mode!=='squads'||!this.sameTeam(a,this.player)||!a.alive||!a.grounded||a.y>.1||a.wood<20||a.platformRoute||this.time<(a.nextPlatformAt||0)||!target?.alive||this.sameTeam(a,target)||!ordered&&a.hp+a.shield<120)return false;
   const distance=dist(a,target);if(distance<12||distance>40)return false;
   const dx=target.x-a.x,dz=target.z-a.z,alongX=Math.abs(dx)>Math.abs(dz),sx=alongX?Math.sign(dx):0,sz=alongX?0:Math.sign(dz),rot=Math.atan2(sx,sz);
   const ramp={id:this.nextBuild,type:'ramp',x:a.x+sx*3.2,z:a.z+sz*3.2,y:0,w:4,d:4,h:3,hp:200,rot,ownerId:a.id,team:a.team};
@@ -328,11 +365,19 @@ class Match{
   if(!plan.points.length){a.platformRoute=null;return false}
   const p=plan.points[0],dx=p.x-a.x,dz=p.z-a.z,len=Math.hypot(dx,dz);a.yaw=Math.atan2(dx,dz);this.move(a,dx/len*Math.min(3*dt,len),dz/len*Math.min(3*dt,len),dt);return true;
  }
+ botBuildForOrder(a){
+  const order=this.botOrder(a);if(order?.type!=='build'||a.orderBuilt===order.serial||this.time<(a.nextOrderBuildTry||0)||dist(a,this.orderAnchor())>12)return false;
+  a.nextOrderBuildTry=this.time+1;
+  for(let i=0;i<4;i++){const yaw=order.yaw+i*Math.PI/2,target={alive:true,team:-1,x:a.x+Math.sin(yaw)*20,z:a.z+Math.cos(yaw)*20};if(this.botBuildPlatform(a,target,true)){a.orderBuilt=order.serial;return true}}
+  return false;
+ }
  botThink(a,dt){
+  const order=this.botOrder(a),anchor=order?this.orderAnchor():null,ping=this.sameTeam(a,this.player)?this.getPing():null;
   a.think-=dt;
   if(a.think<=0){
    a.think=.35+this.random()*.25;let target=null,d=45;
-   for(const b of this.actors){if(b===a||!b.alive||this.sameTeam(a,b))continue;const dd=dist(a,b);if(dd<d){d=dd;target=b}}
+   for(const b of this.actors){if(b===a||!b.alive||this.sameTeam(a,b)||order?.type==='defend'&&dist(b,anchor)>24)continue;const dd=dist(a,b);if(dd<d){d=dd;target=b}}
+   if(ping?.type==='enemy'){const marked=this.actors.find(b=>b.id===ping.actorId&&b.alive);if(marked&&dist(a,marked)<45&&(!order||order.type!=='defend'||dist(marked,anchor)<24)){target=marked;d=dist(a,marked)}}
    a.target=target;a.canSee=false;a.blocker=null;
    if(target&&d<30){const dx=target.x-a.x,dz=target.z-a.z,dy=target.y-a.y,len=Math.hypot(dx,dz,dy)||1;const shot=this.trace({x:a.x,y:a.y+1.45,z:a.z},{x:dx/len,y:dy/len,z:dz/len},len,a.id,false);a.canSee=shot.d>=len-.5;if(shot.type==='build'||shot.type==='prop')a.blocker=shot}
   }
@@ -340,11 +385,12 @@ class Match{
   const target=a.target?.alive&&!this.sameTeam(a,a.target)?a.target:null,outside=Math.hypot(a.x-this.zone.x,a.z-this.zone.z)>this.zone.r-5;
   if(outside)a.platformRoute=null;
   if(!outside&&this.botFollowPlatform(a,dt))return;
+  if(!outside&&this.botBuildForOrder(a)){this.move(a,0,0,dt);return}
   if(a.lootTarget&&(a.lootTarget.taken||!this.botLootScore(a,a.lootTarget))){a.lootTarget=null;a.route=null}
   if(!outside&&a.lootTarget)this.botPickup(a,a.lootTarget);
-  if(target&&!outside&&dist(a,target)<28&&(a.canSee||a.blocker)){
-   if(a.canSee&&this.botBuildPlatform(a,target)){this.move(a,0,0,dt);return}
-   if(a.canSee&&this.botBuildCover(a,target)){a.think=0;this.move(a,0,0,dt);return}
+  if(target&&!outside&&(!order||dist(a,anchor)<12||dist(a,target)<8)&&dist(a,target)<28&&(a.canSee||a.blocker)){
+   if(a.canSee&&(!order||order.type==='defend')&&this.botBuildPlatform(a,target)){this.move(a,0,0,dt);return}
+   if(a.canSee&&(!order||order.type==='defend')&&this.botBuildCover(a,target)){a.think=0;this.move(a,0,0,dt);return}
    a.yaw=Math.atan2(target.x-a.x,target.z-a.z);
    const cover=a.blocker?.type==='build'&&a.blocker.object.team===a.team;
    if(cover){const side=a.id%2?1:-1;this.move(a,Math.cos(a.yaw)*side*1.8*dt,-Math.sin(a.yaw)*side*1.8*dt,dt);return}
@@ -360,11 +406,12 @@ class Match{
   const formation=regroup?{x:leader.x+Math.sin(a.id)*4,z:leader.z+Math.cos(a.id)*4}:null;
   const lootGoal=!outside&&(!target||!a.canSee&&dist(a,target)>15)?a.lootTarget:null;
   if(a.routeLoot!==lootGoal){a.route=null;a.routeLoot=lootGoal}
-  const rawGoal=outside?{x:this.zone.x,z:this.zone.z}:lootGoal||formation||target||{x:this.zone.x+Math.sin(a.id)*8,z:this.zone.z+Math.cos(a.id)*8};
+  const commandGoal=order?{x:anchor.x+Math.sin(a.id)* (order.type==='build'?6:3),z:anchor.z+Math.cos(a.id)*(order.type==='build'?6:3)}:ping?.type==='place'?this.orderAnchor():null;
+  const rawGoal=outside?{x:this.zone.x,z:this.zone.z}:lootGoal||commandGoal||formation||target||{x:this.zone.x+Math.sin(a.id)*8,z:this.zone.z+Math.cos(a.id)*8};
   const goal=this.safePoint(rawGoal.x,rawGoal.z);if(dist(a,goal)<1){this.move(a,0,0,dt);return}
   // Retain a route until it is finished, the target moves, or the actor gets stuck.
   // Recreating it every two seconds sent bots back to the previous junction.
-  if(!a.route?.length||!a.routeGoal||dist(a.routeGoal,goal)>10||(a.stuckTime||0)>.8){
+  if(!a.route?.length||!a.routeGoal||dist(a.routeGoal,goal)>(order?2:10)||(a.stuckTime||0)>.8){
    a.stuckTime=0;a.routeGoal={...goal};
    const sx=clamp(Math.round((a.x-3)/24)*24+3,3,1011),sz=clamp(Math.round((a.z-3)/24)*24+3,3,1011),gx=clamp(Math.round((goal.x-3)/24)*24+3,3,1011),gz=clamp(Math.round((goal.z-3)/24)*24+3,3,1011),length=dist(a,goal);
    const direct=this.trace({x:a.x,y:a.y+1,z:a.z},{x:(goal.x-a.x)/length,y:0,z:(goal.z-a.z)/length},Math.min(70,length),a.id,false);

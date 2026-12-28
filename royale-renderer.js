@@ -2050,6 +2050,20 @@ class Renderer{
   }
  }
  lootItem(e,time){
+  if(e.type==='chest'){
+   const {x,y,z}=e,iron=[.43,.46,.48,1],brass=[1,.72,.24,1];
+   if(this.shadowPass){this.box(x,y+.37,z,1.1,.74,.7,iron);return}
+   this.box(x,y+.265,z,1.06,.49,.66,[.95,.84,.68,1],0,this.wood);
+   this.box(x,y+.635,z,1.08,.18,.68,[1,.91,.74,1],0,this.wood);
+   this.box(x,y+.035,z,1.1,.07,.70,iron,0,this.metal,.45);
+   this.box(x,y+.525,z,1.1,.055,.70,iron,0,this.metal,.45);
+   this.box(x,y+.54,z,1.105,.016,.705,brass,0,null,.6);
+   for(const side of [-1,1])this.box(x+side*.405,y+.38,z,.085,.72,.714,iron,0,this.metal,.5);
+   this.box(x,y+.51,z+.363,.16,.22,.04,iron,0,this.metal,.5);
+   this.box(x,y+.475,z+.39,.125,.11,.045,brass,0,null,.65);
+   this.box(x,y+.48,z+.415,.022,.045,.009,[.12,.09,.05,1]);
+   return;
+  }
   const y=e.y+.03,at=(x,yy,z)=>[e.x+x,y+yy,e.z+z],yaw=(e.id%5)*.8;
   if(e.type==='weapon')this.weapon((x,yy,z)=>{const s=Math.sin(yaw),c=Math.cos(yaw);return at(x*c+z*s,yy+.15,-x*s+z*c)},yaw,e.kind,.85);
   else if(e.type==='wood')for(let i=0;i<3;i++)this.limb(at(-.18+i*.16,.10,-.30),at(-.18+i*.16,.10,.30),.075,[.85,.78,.65,1],this.wood);
@@ -2079,7 +2093,7 @@ class Renderer{
    this.canvas.parentElement.append(this.labelLayer);this.labelNodes=new Map();
   }
   const active=(match.phase==='play'||camera.spectating!=null)&&!match.player.preview;
-  this.labelLayer.hidden=!active;if(!active)return;
+  this.labelLayer.hidden=!active;if(!active){document.getElementById('teamMarker')?.classList.add('hidden');return}
   const visible=new Set(),width=this.canvas.clientWidth,height=this.canvas.clientHeight;
   for(const a of actors){
    if(!a.id||!a.alive||(camera.spectating!=null&&a.id!==camera.spectating))continue;
@@ -2102,6 +2116,9 @@ class Renderer{
    node.style.left=(this.canvas.offsetLeft+(nx+1)*width/2)+'px';node.style.top=(this.canvas.offsetTop+(1-ny)*height/2)+'px';node.hidden=false;visible.add(a.id);
   }
   for(const [id,node]of this.labelNodes)if(!visible.has(id))node.hidden=true;
+  const marker=document.getElementById('teamMarker'),ping=match.getPing();
+  if(marker){marker.classList.add('hidden');if(ping&&active){const {x,z}=ping,y=ping.type==='enemy'?ping.y:ping.y+1,w=vp[3]*x+vp[7]*y+vp[11]*z+vp[15];if(w>0){const nx=(vp[0]*x+vp[4]*y+vp[8]*z+vp[12])/w,ny=(vp[1]*x+vp[5]*y+vp[9]*z+vp[13])/w;if(Math.abs(nx)<1&&Math.abs(ny)<1){marker.classList.remove('hidden');marker.style.left=((nx+1)*width/2)+'px';marker.style.top=((1-ny)*height/2)+'px';marker.textContent=ping.type==='enemy'?'◇ WRÓG':'◇ MIEJSCE';marker.classList.toggle('enemy',ping.type==='enemy')}}}}
+
  }
  render(match,camera,elapsed=1/60){
   this.resolutionScale=this.resolutionScale??1;this.frameAverage=this.frameAverage??1/60;this.qualityTime=(this.qualityTime||0)+elapsed;
@@ -2123,6 +2140,7 @@ class Renderer{
   this.shadowPass=true;gl.uniform1f(this.loc.uShadow,1);
   for(const city of this.city)this.draw(city);this.draw(this.roofs);
   for(const e of props)if(Math.hypot(e.x-camera.x,e.z-camera.z)<45)this.prop(e);
+  for(const e of match.loot)if(e.type==='chest'&&!e.taken&&e.y<.1&&Math.hypot(e.x-camera.x,e.z-camera.z)<45)this.lootItem(e,match.time);
   for(const a of actors)this.character(a,!a.id);for(const b of builds)this.build(b);
   this.shadowPass=false;gl.uniform1f(this.loc.uShadow,0);
   for(let i=0;i<3;i++)this.draw(this.city[i],this.identity,[1,1,1,1],this.materials[i],1);this.draw(this.roofs,this.identity,[1,1,1,1],this.roofSurface,1);

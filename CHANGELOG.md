@@ -1,5 +1,12 @@
 # Historia zmian
 
+## 1.6.0
+
+- Rozkazy drużyny: Za mną (6), Broń miejsca (7), Zbieraj (8), Buduj (9), z panelem T i przyciskami na telefonie.
+- Oznaczanie wrogów i miejsc klawiszem V, środkowym przyciskiem myszy lub przyciskiem ekranowym; znaczniki w świecie i na mapie wygasają po 12 sekundach.
+- Skrzynie z losową bronią, amunicją i zapasami; otwierane G lub przyciskiem dotykowym, także przez sojuszników.
+- Strefa i bliskie zagrożenia mają pierwszeństwo przed rozkazami. Rozkazy trwają po odrodzeniu i resetują się w nowym meczu.
+
 ## 1.5.0
 
 - Sojusznicy budują rampę i podpartą nią podłogę, aby zdobyć wyższą pozycję w walce.
