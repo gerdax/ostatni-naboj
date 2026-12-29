@@ -2193,7 +2193,7 @@ class Renderer{
   const eye=[camera.x,camera.y,camera.z],target=[camera.x+camera.dx,camera.y+camera.dy,camera.z+camera.dz];
   const vp=multiply(perspective(camera.aim?.82:1.04,w/h),lookAt(eye,target));
   gl.uniformMatrix4fv(this.loc.uVP,false,vp);
-  gl.uniform3fv(this.loc.uEye,eye);gl.uniform1f(this.loc.uOutside,!match.player.preview&&Math.hypot(match.player.x-match.zone.x,match.player.z-match.zone.z)>match.zone.r?1:0);gl.uniform1i(this.loc.uTex,0);gl.uniform1i(this.loc.uWardrobe,1);gl.uniform1i(this.loc.uHeadViews,2);gl.uniform1f(this.loc.uShadow,0);
+  gl.uniform3fv(this.loc.uEye,eye);gl.uniform1f(this.loc.uOutside,match.hasStorm()&&!match.player.preview&&Math.hypot(match.player.x-match.zone.x,match.player.z-match.zone.z)>match.zone.r?1:0);gl.uniform1i(this.loc.uTex,0);gl.uniform1i(this.loc.uWardrobe,1);gl.uniform1i(this.loc.uHeadViews,2);gl.uniform1f(this.loc.uShadow,0);
   const props=[];for(const e of RoyaleCore.nearProps(this.world,camera.x,camera.z,65)){if(!match.harvested.has(e.id)&&Math.hypot(e.x-camera.x,e.z-camera.z)<65)props.push(e)}
   const actors=match.actors.filter(a=>(a.alive||!a.id&&a.preview)&&Math.hypot(a.x-camera.x,a.z-camera.z)<65),builds=match.builds.filter(b=>Math.hypot(b.x-camera.x,b.z-camera.z)<100);
   gl.depthMask(false);this.draw(this.sphere,pose(camera.x,camera.y,camera.z,190,190,190),[1,1,1,1],this.white,3);gl.depthMask(true);
@@ -2219,7 +2219,7 @@ class Renderer{
   for(const g of match.smokeGrenades||[])if(Math.hypot(g.x-camera.x,g.z-camera.z)<65)this.smokeGrenade(g);
   if(match.phase==='play'&&!match.player.preview)for(const t of match.tracers)this.limb(this.muzzles[t.actorId]||[t.from.x,t.from.y,t.from.z],[t.to.x,t.to.y,t.to.z],.008,[1,.83,.5,.75]);
   if(match.preview&&match.buildMode)this.build(match.preview,true);
-  if(!match.player.preview){this.storm(match.zone);this.smokeClouds(match,camera)}
+  if(!match.player.preview){if(match.hasStorm())this.storm(match.zone);this.smokeClouds(match,camera)}
   this.botLabels(match,camera,vp,actors);this.renderedFrames=(this.renderedFrames||0)+1;
  }
 }

@@ -1,5 +1,11 @@
 # Historia zmian
 
+## 1.9.0
+
+- W menu Solo i Drużyny można włączyć lub wyłączyć strefę; wybór jest zapamiętywany na urządzeniu i dotyczy następnego meczu.
+- Bez strefy całe miasto pozostaje dostępne: burza nie kurczy się, nie zadaje obrażeń, nie przyciemnia ekranu i nie pojawia się na mapach. Boty nie uciekają przed nieaktywną burzą.
+- Strzelnica pozostaje zawsze bez strefy, zachowując poprzedni wybór dla zwykłych meczów.
+
 ## 1.8.0
 
 - Kroki na asfalcie, chodniku, trawie i drewnianych rampach lub podłogach mają różne brzmienie. Tempo odpowiada rzeczywistemu ruchowi; pobliskie boty słychać kierunkowo, a lądowanie ma osobny akcent.
