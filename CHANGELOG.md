@@ -1,5 +1,12 @@
 # Historia zmian
 
+## 1.8.0
+
+- Kroki na asfalcie, chodniku, trawie i drewnianych rampach lub podłogach mają różne brzmienie. Tempo odpowiada rzeczywistemu ruchowi; pobliskie boty słychać kierunkowo, a lądowanie ma osobny akcent.
+- Podsumowanie meczu: eliminacje, rzeczywiście zadane i otrzymane obrażenia, celność, trafione strzały, strzały w głowę, asysty, odrodzenia i konstrukcje. W drużynach także przekazane zdrowie i naboje oraz wyniki zespołu.
+- Strzelnica w wyborze trybu: cztery nieruchome cele w mieście, odradzające się po 3 s, wszystkie pięć broni, nieograniczone zapasy i swobodne budowanie, bez burzy i ostrzału przeciwników.
+- H / przycisk: odnów cele. J / przycisk: usuń konstrukcje. Zakończenie treningu w panelu lub z menu pauzy; powrót do zwykłego meczu przywraca normalne zasady i wyposażenie.
+
 ## 1.7.0
 
 - Sojusznicy przekazują pobliskiemu graczowi amunicję i apteczki z własnych zapasów, a w razie potrzeby podchodzą do niego.

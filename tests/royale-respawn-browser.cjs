@@ -28,7 +28,7 @@ process.chdir(path.join(__dirname,'../dist-pages'));
   await page.evaluate(()=>{for(let i=0;i<30;i++)royale.advance(.1);royale.match.damage(royale.match.player,1000,royale.match.actors[4]);royale.updateUI()});
   await page.evaluate(()=>{const m=royale.match;m.damage(m.actors[1],1000,m.actors[4]);window.__frame(2200);royale.updateUI()});assert.equal(await page.evaluate(()=>royale.camera().spectating),2,'Switch to next living ally');
   await page.evaluate(()=>{const m=royale.match;for(const e of m.actors.filter(a=>a.team!==0))m.damage(e,1000,m.actors[2]);window.__frame(3000)});
-  assert.match(await page.locator('#menuText').innerText(),/Twoja drużyna zwyciężyła/);assert.match(await page.locator('#menuText').innerText(),/Drużynowe: 20/);
+  assert.match(await page.locator('#menuText').innerText(),/Twoja drużyna zwyciężyła/);assert.match(await page.locator('#summarySupport').innerText(),/Drużyna · 20 eliminacji/);
   await page.locator('[data-mode="solo"]').click();await page.locator('#startButton').click();assert.equal(await page.evaluate(()=>royale.match.mode),'solo');assert.equal(await page.locator('#teamRoster').isVisible(),false);
   assert.equal(await page.evaluate(()=>royale.renderer.gl.getError()),0);assert.deepEqual(errors,[]);await context.close();
  }

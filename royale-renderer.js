@@ -2144,6 +2144,7 @@ class Renderer{
   const active=(match.phase==='play'||camera.spectating!=null)&&!match.player.preview;
   this.labelLayer.hidden=!active;if(!active){document.getElementById('teamMarker')?.classList.add('hidden');return}
   const visible=new Set(),width=this.canvas.clientWidth,height=this.canvas.clientHeight;
+  const occupied=match.mode==='training'?['trainingControls','tacticalControls','radar'].map(id=>document.getElementById(id)?.getBoundingClientRect()).filter(r=>r?.width&&r?.height).map(r=>({left:r.left,right:r.right,top:r.top,bottom:r.bottom})):[];
   for(const a of actors){
    if(!a.id||!a.alive||(camera.spectating!=null&&a.id!==camera.spectating))continue;
    const x=a.x,y=a.y+(a.skin==='chewbacca'?2.38:2.10),z=a.z;
@@ -2160,10 +2161,22 @@ class Renderer{
     for(const stat of ['health','shield']){const track=document.createElement('span');track.className='bot-bar bot-'+stat;const fill=document.createElement('i');track.append(fill);node.append(track);node[stat+'Fill']=fill}
     this.labelLayer.append(node);this.labelNodes.set(a.id,node);
    }
-   const ally=match.sameTeam(a,match.player);node.classList.toggle('ally',ally);const protectedActor=match.protectionRemaining(a)>0;node.classList.toggle('protected',protectedActor);node.caption.textContent=(protectedActor?'◈ ':ally?'◆ ':'')+(a.name||root.RoyaleSkins.get(a.skin).name);
+   const ally=match.sameTeam(a,match.player);node.classList.toggle('ally',ally);const protectedActor=match.protectionRemaining(a)>0;node.classList.toggle('protected',protectedActor);node.caption.textContent=(protectedActor?'◈ ':ally?'◆ ':'')+(a.name||root.RoyaleSkins.get(a.skin).name)+(a.trainingTarget?' · '+Math.round(Math.hypot(a.x-match.player.x,a.z-match.player.z))+' m':'');
    node.healthFill.style.width=Math.max(0,Math.min(100,a.hp))+'%';
    node.shieldFill.style.width=Math.max(0,Math.min(100,a.shield))+'%';
-   node.style.left=(this.canvas.offsetLeft+(nx+1)*width/2)+'px';node.style.top=(this.canvas.offsetTop+(1-ny)*height/2)+'px';node.hidden=false;visible.add(a.id);
+   node.classList.toggle('training-target',!!a.trainingTarget);node.hidden=false;
+   let px=this.canvas.offsetLeft+(nx+1)*width/2,py=this.canvas.offsetTop+(1-ny)*height/2;
+   if(a.trainingTarget){
+    const w=node.offsetWidth,h=node.offsetHeight,originX=px,originY=py;let placed=false;
+    for(const dy of [0,-32,32,-64,64,-96,96]){
+     for(const dx of [0,-120,120]){
+      const x=Math.max(w/2+6,Math.min(width-w/2-6,originX+dx)),y=originY+dy,rect={left:x-w/2,right:x+w/2,top:y-h,bottom:y};
+      if(rect.top<65||rect.bottom>height-100||occupied.some(r=>rect.left<r.right+4&&rect.right>r.left-4&&rect.top<r.bottom+4&&rect.bottom>r.top-4))continue;
+      px=x;py=y;occupied.push(rect);placed=true;break;
+     }if(placed)break;
+    }
+   }
+   node.style.left=px+'px';node.style.top=py+'px';visible.add(a.id);
   }
   for(const [id,node]of this.labelNodes)if(!visible.has(id))node.hidden=true;
   const marker=document.getElementById('teamMarker'),ping=match.getPing();
