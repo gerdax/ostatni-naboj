@@ -1,5 +1,12 @@
 # Historia zmian
 
+## 1.7.0
+
+- Sojusznicy przekazują pobliskiemu graczowi amunicję i apteczki z własnych zapasów, a w razie potrzeby podchodzą do niego.
+- Boty mogą zachować zapasowe apteczki dla drużyny; przekazane zasoby są odejmowane z ich ekwipunku.
+- Granaty dymne (C / przycisk DYM): lot, odbicie od przeszkód i 10-sekundowa zasłona, która blokuje widoczność botów oraz ukrywa etykiety. Początkowo 2 granaty, kolejne w skrzyniach.
+- Poziomy Łatwy, Normalny i Trudny: różna celność, czas reakcji oraz siła strzałów wrogów. Wybór zapamiętywany na urządzeniu.
+
 ## 1.6.0
 
 - Rozkazy drużyny: Za mną (6), Broń miejsca (7), Zbieraj (8), Buduj (9), z panelem T i przyciskami na telefonie.

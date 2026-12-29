@@ -3,7 +3,7 @@ const assert=require('node:assert/strict'),{Match}=require('../royale-core.js');
 const make=()=>{const m=new Match({bots:23,seed:42,world:{blocks:[],grid:new Map(),props:[],propGrid:new Map(),size:1024}});m.start(null,[],'squads');m.loot=[];m.actors.slice(4).forEach((a,i)=>Object.assign(a,{x:800+i*2,z:800}));Object.assign(m.player,{x:507,z:507});Object.assign(m.actors[1],{x:507,z:513,y:0,think:0});return m};
 {
  const m=make(),a=m.actors[1];a.hp=35;a.shield=10;a.reserve=0;const get=(type,kind=0,rarity=0)=>{m.addLoot(type,a,kind,rarity);return m.loot.at(-1)};
- const h=get('health');assert.ok(m.botPickup(a,h));assert.equal(a.hp,85);assert.equal(m.botPickup(a,h),false);a.hp=100;assert.equal(m.botPickup(a,get('health')),false);
+ const h=get('health');assert.ok(m.botPickup(a,h));assert.equal(a.hp,85);assert.equal(m.botPickup(a,h),false);a.hp=100;assert.ok(m.botPickup(a,get('health')));assert.equal(a.medkits,2);assert.equal(m.botPickup(a,get('health')),false);
  assert.ok(m.botPickup(a,get('shield')));assert.equal(a.shield,60);a.shield=100;assert.equal(m.botPickup(a,get('shield')),false);
  assert.ok(m.botPickup(a,get('ammo')));assert.equal(a.reserve,90);const w=a.wood;assert.ok(m.botPickup(a,get('wood')));assert.equal(a.wood,w+50);
  assert.ok(m.botPickup(a,get('weapon',1,3)));assert.equal(a.inventory[a.slot].rarity,3);assert.equal(m.botPickup(a,get('weapon',1,1)),false);

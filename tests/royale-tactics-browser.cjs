@@ -18,7 +18,7 @@ process.chdir(path.join(__dirname,'../dist-pages'));
   await page.evaluate(()=>{const m=royale.match;m.actors[4].x=800;m.loot=[];m.addLoot('chest',{x:m.player.x+1.5,z:m.player.z+1,y:0});royale.updateUI();royale.renderer.render(m,royale.camera())});
   await page.screenshot({path:mobile?'podglad-skrzynia-telefon-v1.6.0.png':'podglad-skrzynia-v1.6.0.png'});
   if(mobile){assert.equal(await page.locator('#mobilePickup').innerText(),'OTWÓRZ');await page.locator('#mobilePickup').click()}else await page.keyboard.press('g');
-  assert.equal(await page.evaluate(()=>royale.match.loot[0].taken),true);assert.equal(await page.evaluate(()=>royale.match.loot.length),5);
+  assert.equal(await page.evaluate(()=>royale.match.loot[0].taken),true);assert.equal(await page.evaluate(()=>royale.match.loot.length),6);
   if(mobile)await page.locator('#ordersToggle').click();else await page.keyboard.press('t');assert.ok(await page.locator('#orderMenu').isVisible());await page.screenshot({path:mobile?'podglad-rozkazy-telefon-v1.6.0.png':'podglad-rozkazy-v1.6.0.png'});
   if(mobile){await page.setViewportSize({width:844,height:390});await page.evaluate(()=>royale.renderer.render(royale.match,royale.camera()));for(const id of ['tacticalControls','orderMenu']){const b=await page.locator('#'+id).boundingBox();assert.ok(b.x>=0&&b.y>=0&&b.x+b.width<=844&&b.y+b.height<=390,id+' fits landscape')}await page.screenshot({path:'podglad-rozkazy-poziomo-v1.6.0.png'})}
   await page.evaluate(()=>{royale.pause();royale.updateUI()});assert.equal(await page.locator('#tacticalControls').isVisible(),false);assert.equal(await page.locator('#orderMenu').isVisible(),false);await page.evaluate(()=>{royale.resume();royale.updateUI()});assert.ok(await page.locator('#tacticalControls').isVisible());

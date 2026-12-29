@@ -15,8 +15,8 @@ const make=()=>{const m=new Match({bots:23,seed:42,world:{blocks:[],grid:new Map
  const keep=m.squadOrder;m.damage(a,1000,m.actors[4]);m.time+=10;m.updateRespawns();assert.equal(m.squadOrder,keep,'Order persists through respawn');
 }
 {
- const m=make(),a=m.player;m.addLoot('chest',{x:507,z:508});const e=m.loot[0];assert.ok(m.pickup());assert.equal(e.taken,true);assert.equal(m.loot.length,5);const gun=m.loot.find(e=>e.type==='weapon');assert.ok(gun.rarity>=1&&gun.rarity<=3);assert.equal(m.openChest(e),false);assert.equal(m.loot.length,5);
- const n=make(),bot=n.actors[1];bot.z=513;n.addLoot('chest',{x:507,z:514});assert.ok(n.botPickup(bot,n.loot[0]));assert.equal(n.loot.length,5);n.addLoot('chest',{x:507,z:514});n.builds.push({id:9,type:'wall',x:507,z:513.5,y:0,w:4,d:.18,h:3,hp:200});assert.equal(n.openChest(n.loot.at(-1),bot),false,'Chest cannot open through a wall');
+ const m=make(),a=m.player;m.addLoot('chest',{x:507,z:508});const e=m.loot[0];assert.ok(m.pickup());assert.equal(e.taken,true);assert.equal(m.loot.length,6);const gun=m.loot.find(e=>e.type==='weapon');assert.ok(gun.rarity>=1&&gun.rarity<=3);assert.equal(m.openChest(e),false);assert.equal(m.loot.length,6);
+ const n=make(),bot=n.actors[1];bot.z=513;n.addLoot('chest',{x:507,z:514});assert.ok(n.botPickup(bot,n.loot[0]));assert.equal(n.loot.length,6);n.addLoot('chest',{x:507,z:514});n.builds.push({id:9,type:'wall',x:507,z:513.5,y:0,w:4,d:.18,h:3,hp:200});assert.equal(n.openChest(n.loot.at(-1),bot),false,'Chest cannot open through a wall');
 }
 {
  const m=make(),a=m.actors[1],e=m.actors[4];a.z=513;Object.assign(e,{x:507,z:530,y:0});m.actors[5].x=505;m.actors[5].z=529;

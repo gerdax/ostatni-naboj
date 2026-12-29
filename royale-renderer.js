@@ -341,6 +341,13 @@ ${root.RoyaleKim?.fragment||''}
 ${root.RoyaleHan?.fragment||''}
 vec4 headView(vec2 cell,vec2 uv){vec4 c=texture2D(uHeadViews,(clamp(uv,vec2(.004),vec2(.996))+cell)*.5);float gray=max(c.r,max(c.g,c.b))-min(c.r,min(c.g,c.b));if(gray<.018&&c.r>.30&&c.r<.66)c.rgb=uPortugalHair&&vRest.y>1.706?vec3(.105,.095,.09):uColor.rgb;return c;}
 void main(){
+ if(uMode< -2.5){
+  // Fade each puff at grazing angles, including when viewed from within.
+  vec3 n=normalize(vNormal);
+  float facing=abs(dot(n,normalize(uEye-vWorld)));
+  float light=.055*n.y+.018*sin(vWorld.x*2.7+vWorld.z)*sin(vWorld.y*3.1-vWorld.z);
+  gl_FragColor=vec4(uColor.rgb+light,uColor.a*smoothstep(.02,.63,facing));return;
+ }
  if(uShadow>.5){float fade=1.0-smoothstep(45.0,110.0,distance(vWorld,uEye));gl_FragColor=vec4(.055,.065,.08,.09*fade);return;}
  if(uMode>2.5&&uMode<3.5){
   vec3 ray=normalize(vWorld-uEye);float up=clamp(ray.y*1.6,0.0,1.0);
@@ -2067,6 +2074,7 @@ class Renderer{
   const y=e.y+.03,at=(x,yy,z)=>[e.x+x,y+yy,e.z+z],yaw=(e.id%5)*.8;
   if(e.type==='weapon')this.weapon((x,yy,z)=>{const s=Math.sin(yaw),c=Math.cos(yaw);return at(x*c+z*s,yy+.15,-x*s+z*c)},yaw,e.kind,.85);
   else if(e.type==='wood')for(let i=0;i<3;i++)this.limb(at(-.18+i*.16,.10,-.30),at(-.18+i*.16,.10,.30),.075,[.85,.78,.65,1],this.wood);
+  else if(e.type==='smoke')this.smokeGrenade({x:e.x,y:y+.13,z:e.z,vx:Math.sin(yaw),vz:Math.cos(yaw),fuse:0});
   else if(e.type==='shield'){
    this.limb(at(0,.02,0),at(0,.30,0),.095,[.25,.36,.42,1],this.metal);
    this.box(...at(0,.30,0),.11,.05,.11,[.25,.27,.25,1]);this.box(...at(0,.17,-.096),.13,.13,.012,[.51,.64,.68,1]);
@@ -2087,6 +2095,47 @@ class Renderer{
  }
  build(b,ghost=false){const color=ghost?(b.valid?[.35,.85,.7,.42]:[1,.25,.2,.42]):[1,1,1,1];if(ghost)this.gl.depthMask(false);if(b.type==='wall'){this.box(b.x,b.y+1.5,b.z,b.w,3,b.d,color,0,ghost?null:this.wood);if(!ghost)for(const side of [-1,1]){const across=b.w>b.d;this.box(b.x+(across?side*1.7:0),b.y+1.5,b.z+(across?0:side*1.7),.12,3,.12,[.4,.28,.16,1])}}else if(b.type==='floor')this.box(b.x,b.y-.07,b.z,4,.14,4,color,0,ghost?null:this.wood);else{this.draw(this.ramp,pose(b.x,b.y,b.z,1,1,1,b.rot),color,ghost?this.white:this.wood,ghost?0:1);if(!ghost){const s=Math.sin(b.rot),c=Math.cos(b.rot);for(const side of [-1,1])this.box(b.x+side*1.7*c+1.8*s,b.y+1.4,b.z-side*1.7*s+1.8*c,.12,2.8,.12,[.4,.28,.16,1])}}if(ghost)this.gl.depthMask(true)}
  storm(zone){const key=zone.r.toFixed(1)+':'+zone.x.toFixed(1)+':'+zone.z.toFixed(1);if(key!==this.zoneKey){if(this.stormMesh)for(const b of this.stormMesh.buffers)this.gl.deleteBuffer(b);const o=meshData();for(let i=0;i<96;i++){const a=i/96*Math.PI*2,b=(i+1)/96*Math.PI*2;quad(o,[zone.x+Math.sin(a)*zone.r,.1,zone.z+Math.cos(a)*zone.r],[zone.x+Math.sin(b)*zone.r,.1,zone.z+Math.cos(b)*zone.r],[zone.x+Math.sin(b)*zone.r,40,zone.z+Math.cos(b)*zone.r],[zone.x+Math.sin(a)*zone.r,40,zone.z+Math.cos(a)*zone.r])}this.stormMesh=this.mesh(o);this.zoneKey=key}this.gl.depthMask(false);this.draw(this.stormMesh,this.identity,[.45,.24,.8,.19]);this.gl.depthMask(true)}
+ smokeGrenade(g){
+  const yaw=Math.atan2(g.vx,g.vz),angle=g.fuse*11;
+  const axis=[Math.sin(yaw)*Math.sin(angle),Math.cos(angle),Math.cos(yaw)*Math.sin(angle)];
+  const at=t=>[g.x+t*axis[0],g.y+t*axis[1],g.z+t*axis[2]];
+  this.limb(at(-.13),at(.11),.083,[.29,.34,.32,1],this.metal);
+  this.limb(at(-.065),at(.005),.086,[.36,.88,.25,1]);
+  this.limb(at(.11),at(.155),.052,[.13,.15,.16,1],this.metal);
+  this.box(...at(.16),.14,.033,.052,[.57,.61,.59,1],yaw,this.metal,.6);
+ }
+ smokeClouds(match,camera){
+  if(!match.smokes?.length)return;
+  const puffs=[];
+  let veil=0;
+  for(const s of match.smokes){
+   const age=match.time-s.start,fade=Math.min(1,age*2,s.expires-match.time);
+   const dx=camera.x-s.x,dz=camera.z-s.z;
+   if(fade<=0||dx*dx+dz*dz>10000)continue;
+   const growth=1-Math.pow(1-Math.min(1,age*2),2),r=s.radius*growth;
+   const puff=(x,y,z,w,h,shade,alpha)=>{
+    const depth=(x-camera.x)*camera.dx+(y-camera.y)*camera.dy+(z-camera.z)*camera.dz;
+    if(depth>-Math.max(w,h))puffs.push({depth,model:pose(x,y,z,w,h,w),color:[shade,shade+.018,shade+.028,alpha*fade]});
+   };
+   puff(s.x,s.y+1.65*growth,s.z,r*.94,2.7*growth,.56,.88);
+   for(let i=0;i<8;i++){
+    const a=i*Math.PI/4+age*.038+s.x,roll=Math.sin(age*.86+i*2.4+s.z);
+    const d=r*(.54+.035*roll);
+    puff(s.x+d*Math.cos(a),s.y+growth*(1.76+.26*roll),s.z+d*Math.sin(a),
+     r*(.48+.034*roll),growth*(2.45+.21*roll),.58+.035*roll,.61);
+   }
+   // Objects nearer than the exit surface still need haze when the eye is inside.
+   const inside=Math.min(r-Math.hypot(dx,dz),camera.y-s.y,s.y+4.5*growth-camera.y);
+   veil=Math.max(veil,fade*Math.min(1,inside));
+  }
+  if(!puffs.length&&!veil)return;
+  puffs.sort((a,b)=>b.depth-a.depth);
+  this.gl.depthMask(false);
+  try{
+   for(const p of puffs)this.draw(this.sphere,p.model,p.color,this.white,-3);
+   if(veil)this.draw(this.sphere,pose(camera.x,camera.y,camera.z,.5,.5,.5),[.57,.59,.6,.86*veil],this.white,7);
+  }finally{this.gl.depthMask(true)}
+ }
  botLabels(match,camera,vp,actors){
   if(!this.labelLayer){
    this.labelLayer=document.createElement('div');this.labelLayer.className='bot-labels';this.labelLayer.setAttribute('aria-hidden','true');
@@ -2102,6 +2151,7 @@ class Renderer{
    const nx=(vp[0]*x+vp[4]*y+vp[8]*z+vp[12])/w,ny=(vp[1]*x+vp[5]*y+vp[9]*z+vp[13])/w,nz=(vp[2]*x+vp[6]*y+vp[10]*z+vp[14])/w;
    if(Math.abs(nx)>1||Math.abs(ny)>1||nz<-1||nz>1)continue;
    const dx=x-camera.x,dy=a.y+1.65-camera.y,dz=z-camera.z,d=Math.hypot(dx,dy,dz);
+   if(match.smokeBlocks?.(camera,{x,y:a.y+1.65,z}))continue;
    if(match.trace(camera,{x:dx/d,y:dy/d,z:dz/d},d,null,false).type!=='none')continue;
    let node=this.labelNodes.get(a.id);
    if(!node){
@@ -2117,7 +2167,7 @@ class Renderer{
   }
   for(const [id,node]of this.labelNodes)if(!visible.has(id))node.hidden=true;
   const marker=document.getElementById('teamMarker'),ping=match.getPing();
-  if(marker){marker.classList.add('hidden');if(ping&&active){const {x,z}=ping,y=ping.type==='enemy'?ping.y:ping.y+1,w=vp[3]*x+vp[7]*y+vp[11]*z+vp[15];if(w>0){const nx=(vp[0]*x+vp[4]*y+vp[8]*z+vp[12])/w,ny=(vp[1]*x+vp[5]*y+vp[9]*z+vp[13])/w;if(Math.abs(nx)<1&&Math.abs(ny)<1){marker.classList.remove('hidden');marker.style.left=((nx+1)*width/2)+'px';marker.style.top=((1-ny)*height/2)+'px';marker.textContent=ping.type==='enemy'?'◇ WRÓG':'◇ MIEJSCE';marker.classList.toggle('enemy',ping.type==='enemy')}}}}
+  if(marker){marker.classList.add('hidden');if(ping&&active&&(ping.type!=='enemy'||!match.smokeBlocks?.(camera,ping))){const {x,z}=ping,y=ping.type==='enemy'?ping.y:ping.y+1,w=vp[3]*x+vp[7]*y+vp[11]*z+vp[15];if(w>0){const nx=(vp[0]*x+vp[4]*y+vp[8]*z+vp[12])/w,ny=(vp[1]*x+vp[5]*y+vp[9]*z+vp[13])/w;if(Math.abs(nx)<1&&Math.abs(ny)<1){marker.classList.remove('hidden');marker.style.left=((nx+1)*width/2)+'px';marker.style.top=((1-ny)*height/2)+'px';marker.textContent=ping.type==='enemy'?'◇ WRÓG':'◇ MIEJSCE';marker.classList.toggle('enemy',ping.type==='enemy')}}}}
 
  }
  render(match,camera,elapsed=1/60){
@@ -2153,8 +2203,11 @@ class Renderer{
   for(const e of match.loot)if(!e.taken&&Math.hypot(e.x-camera.x,e.z-camera.z)<45)this.lootItem(e,match.time);
   this.muzzles=[];
   for(const a of actors)this.character(a,!a.id);
+  for(const g of match.smokeGrenades||[])if(Math.hypot(g.x-camera.x,g.z-camera.z)<65)this.smokeGrenade(g);
   if(match.phase==='play'&&!match.player.preview)for(const t of match.tracers)this.limb(this.muzzles[t.actorId]||[t.from.x,t.from.y,t.from.z],[t.to.x,t.to.y,t.to.z],.008,[1,.83,.5,.75]);
-  if(match.preview&&match.buildMode)this.build(match.preview,true);if(!match.player.preview)this.storm(match.zone);this.botLabels(match,camera,vp,actors);this.renderedFrames=(this.renderedFrames||0)+1;
+  if(match.preview&&match.buildMode)this.build(match.preview,true);
+  if(!match.player.preview){this.storm(match.zone);this.smokeClouds(match,camera)}
+  this.botLabels(match,camera,vp,actors);this.renderedFrames=(this.renderedFrames||0)+1;
  }
 }
 root.RoyaleRenderer={Renderer,lookAt,perspective,multiply,pose};
