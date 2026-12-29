@@ -1,0 +1,15 @@
+.DS_Store
+.env
+.env.*
+!.env.example
+AGENTS.md
+.agents/
+.codex/
+dist-pages/
+podglad*
+__pycache__/
+*.pyc
+*.log
+node_modules/
+
+.sound-sources/

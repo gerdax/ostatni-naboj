@@ -1,5 +1,11 @@
 # Historia zmian
 
+## 1.9.1
+
+- Nowe, przytłumione efekty kroków z pojedynczych próbek Foley zamiast syntetycznych stuknięć. Oddzielne brzmienia asfaltu, chodnika, trawy i drewna.
+- Delikatniejsze chodzenie, mocniejszy bieg i miękki podwójny kontakt podczas lądowania.
+- Warianty dźwięku wybierane niezależnie dla każdej postaci, również gdy drużyna idzie równocześnie. Zachowane tłumienie z odległością i kierunek dźwięków botów.
+
 ## 1.9.0
 
 - W menu Solo i Drużyny można włączyć lub wyłączyć strefę; wybór jest zapamiętywany na urządzeniu i dotyczy następnego meczu.

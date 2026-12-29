@@ -17,7 +17,7 @@ function refreshStorm(){
 for(const b of document.querySelectorAll('[data-storm]'))b.onclick=()=>{selectedStorm=b.dataset.storm==='on';try{localStorage.setItem('royale-storm-enabled',selectedStorm?'on':'off')}catch{}refreshStorm()};
 function refreshMode(){
  refreshStorm();
- document.querySelector('.mode-note').textContent=selectedMode==='training'?'Strzelnica · 1–5 broń · B budowanie · H odnów cele · J usuń budowle · ESC pauza i zakończenie treningu. Wersja 1.9.0.':'Kliknij teren gry, żeby sterować postacią. Mecz z 23 botami · widok zza postaci · pełne 3D. Wersja 1.9.0.';
+ document.querySelector('.mode-note').textContent=selectedMode==='training'?'Strzelnica · 1–5 broń · B budowanie · H odnów cele · J usuń budowle · ESC pauza i zakończenie treningu. Wersja 1.9.1.':'Kliknij teren gry, żeby sterować postacią. Mecz z 23 botami · widok zza postaci · pełne 3D. Wersja 1.9.1.';
  if(ready&&match.phase!=='pause')$('startButton').textContent=selectedMode==='training'?'ROZPOCZNIJ TRENING ↗':'ROZPOCZNIJ MECZ ↗';
  for(const b of document.querySelectorAll('[data-mode]'))b.setAttribute('aria-pressed',String(b.dataset.mode===selectedMode));
  $('difficultyPicker').classList.toggle('hidden',selectedMode==='training'||match.phase==='pause');$('modeDescription').textContent=selectedMode==='training'?'Bez burzy i ostrzału. Cztery odnawiające się cele, pięć broni, nieograniczone zapasy i swobodne budowanie.':selectedMode==='squads'?'6 drużyn po 4 osoby. Ty i 3 boty przeciw pozostałym drużynom. Brak obrażeń sojuszniczych. Odrodzenie po 10 s, jeśli żyje sojusznik.':'Każdy walczy na własny rachunek.';
