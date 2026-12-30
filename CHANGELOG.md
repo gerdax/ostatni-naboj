@@ -1,5 +1,10 @@
 # Historia zmian
 
+## 1.9.2
+
+- Jeszcze miększe i cichsze kroki: ograniczone wysokie częstotliwości oraz ostre kliknięcia, oddzielnie dla każdego podłoża.
+- Nieco niższe brzmienie chodzenia, subtelne różnice głośności między krokami oraz łagodniejsze lądowanie.
+
 ## 1.9.1
 
 - Nowe, przytłumione efekty kroków z pojedynczych próbek Foley zamiast syntetycznych stuknięć. Oddzielne brzmienia asfaltu, chodnika, trawy i drewna.

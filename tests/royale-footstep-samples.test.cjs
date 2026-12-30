@@ -1,10 +1,19 @@
 'use strict';
 const assert=require('node:assert/strict'),{footstepBuffer,Footsteps}=require('../royale-audio.js'),sheet=require('../royale-footstep-samples.js');
 assert.equal(sheet.rate,24000);assert.equal(Object.values(sheet.samples).reduce((sum,a)=>sum+a.length,0),7);
+{
+ const ctx={sampleRate:24000,createBuffer(c,n){const a=new Float32Array(n);return{getChannelData:()=>a,length:n}}};
+ const roughness=a=>Math.sqrt(a.reduce((sum,v,i)=>sum+(i?(v-a[i-1])**2:0),0)/a.reduce((sum,v)=>sum+v*v,0));
+ for(const surface of Object.keys(sheet.samples)){
+  const bytes=Buffer.from(sheet.samples[surface][0],'base64'),raw=Array.from({length:bytes.length/2},(_,i)=>bytes.readInt16LE(i*2)/32768),soft=Array.from(footstepBuffer(ctx,surface).getChannelData(0));
+  assert.ok(roughness(soft)<roughness(raw)*.75,'Sharp transients are reduced on '+surface);
+  assert.ok(Math.max(...soft.map(Math.abs))<Math.max(...raw.map(Math.abs))*.9,'Impact is quieter on '+surface);
+ }
+}
 for(const sampleRate of [24000,44100,48000]){
  const ctx={sampleRate,createBuffer:(c,n,s)=>{const a=new Float32Array(n);return{sampleRate:s,length:n,getChannelData:()=>a}}};
  for(const surface of Object.keys(sheet.samples))for(const motion of ['walk','run','land']){
-  const buffer=footstepBuffer(ctx,surface,0,motion),a=buffer.getChannelData(0);assert.ok(a.every(Number.isFinite));assert.ok(buffer.length/sampleRate>.2&&buffer.length/sampleRate<.5);assert.ok(Math.max(...a.map(Math.abs))>.4);assert.ok(Math.max(...a.map(Math.abs))<.95);assert.ok(Math.abs(a[0])<.001&&Math.abs(a.at(-1))<.001,'Faded edges avoid clicks');
+  const buffer=footstepBuffer(ctx,surface,0,motion),a=buffer.getChannelData(0);assert.ok(a.every(Number.isFinite));assert.ok(buffer.length/sampleRate>.2&&buffer.length/sampleRate<.5);assert.ok(Math.max(...a.map(Math.abs))>.08);assert.ok(Math.max(...a.map(Math.abs))<.95);assert.ok(Math.abs(a[0])<.001&&Math.abs(a.at(-1))<.001,'Faded edges avoid clicks');
  }
  const walk=footstepBuffer(ctx,'asphalt',0),land=footstepBuffer(ctx,'asphalt',0,'land');assert.ok(land.length>walk.length);assert.notDeepEqual(land.getChannelData(0),walk.getChannelData(0));
 }
