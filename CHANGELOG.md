@@ -1,5 +1,11 @@
 # Historia zmian
 
+## 1.10.0
+
+- Kucanie przełączane klawiszem Z lub przyciskiem ekranowym: płynne ugięcie nóg, niższa kamera i sylwetka, wolniejszy ruch oraz cichsze kroki.
+- Obniżone trafienia, wylot broni i celowanie botów uwzględniają pozycję kucającą. Nie można wstać pod zbyt niskim sufitem.
+- Wybór 7, 15, 23 lub 39 botów przed meczem, zapamiętywany na urządzeniu. Drużyny zachowują pełne zespoły po cztery osoby. Strzelnica ma nadal cztery cele.
+
 ## 1.9.2
 
 - Jeszcze miększe i cichsze kroki: ograniczone wysokie częstotliwości oraz ostre kliknięcia, oddzielnie dla każdego podłoża.

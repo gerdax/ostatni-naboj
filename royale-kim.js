@@ -394,7 +394,8 @@ function skirt(){
  mesh.rows=Array.from({length:M+1},(_,i)=>profile(cut,.849-.502*i/M));
  return mesh;
 }
-function drape(mesh,legs){
+function drape(mesh,legs,crouch=0){
+ const blend=smooth((crouch-.30)/.62);
  // Cubic sections round the knee rather than folding a straight cone at
  // a hinge. The front and rear of each ring tilt with the stride.
  const section=(leg,t)=>{
@@ -425,6 +426,10 @@ function drape(mesh,legs){
    mesh.p[k]=(rx+.001+fold)*s+follow*(ex-rx*s)+stretch*.5*(a[0]+b[0]);
    mesh.p[k+1]=y+stretch*(.5*(a[1]+b[1])-y+select*.5*(a[1]-b[1])+tilt)+.004*rear*Math.sin(5*angle+.7);
    mesh.p[k+2]=cz+(rz+.001+fold)*c+follow*(ez-rz*c)+stretch*(.5*(a[2]+b[2])-cz);
+   if(crouch>.30){
+    const target=root.RoyaleRenderer.foldedCloth(legs,s,c,t,true);
+    for(let d=0;d<3;d++)mesh.p[k+d]+=(target[d]-mesh.p[k+d])*blend;
+   }
   }
  }
  normalise(mesh);
@@ -515,7 +520,7 @@ function draw(r,a,model){
  const skirt=parts.skirt,gl=r.gl;
  const key=a.legs.flatMap(l=>[...l.knee,...l.ankle]).join();
  if(key!==m.pose){
-  drape(skirt,a.legs);
+  drape(skirt,a.legs,a.crouch);
   for(const [index,data] of [skirt.p,skirt.n].entries()){
    gl.bindBuffer(gl.ARRAY_BUFFER,skirt.mesh.buffers[index]);gl.bufferSubData(gl.ARRAY_BUFFER,0,data);
   }

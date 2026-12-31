@@ -231,6 +231,12 @@ function drape(mesh,a){
    const k=3*(j*stride+i),v=(j-5)/(rows-5);
    p[k+1]+=lift*v**3;p[k+2]-=lift*.72*v*v;
   }
+  // In a deep crouch the train can touch down before the very last row.
+  // Let those folds settle on the floor while retaining the trailing arc.
+  if(a.crouch)for(let j=6;j<=rows;j++){
+   const k=3*(j*stride+i)+1;
+   if(p[k]<floor+.055)p[k]=floor+.055*Math.exp((p[k]-floor-.055)/.055);
+  }
  }
  // Recompute smooth normals in place for highlights on moving folds.
  for(let j=0;j<=rows;j++)for(let i=0;i<=cols;i++){

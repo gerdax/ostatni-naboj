@@ -35,12 +35,12 @@ class Footsteps{
   for(const e of match.footsteps){
    if(e.id<=this.lastId)continue;this.lastId=e.id;
    if(match.phase!=='play'||!p.alive||ctx.state!=='running'||match.time-e.time>.15)continue;
-   const own=e.actorId===p.id,d=Math.hypot(e.x-p.x,e.y-p.y,e.z-p.z);if(!own&&d>20)continue;
+   const own=e.actorId===p.id,d=Math.hypot(e.x-p.x,e.y-p.y,e.z-p.z),range=e.crouching?10:20;if(!own&&d>range)continue;
    // Vary each character independently, even when a squad walks in lockstep.
    const variant=(this.variants.get(e.actorId)||0)%6;this.variants.set(e.actorId,variant+1);
    const motion=e.landing?'land':e.speed>4.8?'run':'walk',key=e.surface+':'+motion+':'+variant;
    if(!this.buffers.has(key))this.buffers.set(key,footstepBuffer(ctx,e.surface,variant,motion));
-   const src=ctx.createBufferSource(),gain=ctx.createGain(),pan=ctx.createStereoPanner?.(),strength=motion==='land'?1.45:motion==='run'?1.25:1,variation=[.94,.98,.96,1,.95,.97][variant],volume=(own?.075:.06*Math.pow(1-d/20,2))*strength*variation;
+   const src=ctx.createBufferSource(),gain=ctx.createGain(),pan=ctx.createStereoPanner?.(),strength=motion==='land'?1.45:motion==='run'?1.25:1,variation=[.94,.98,.96,1,.95,.97][variant],volume=(own?.075:.06*Math.pow(1-d/range,2))*strength*variation*(e.crouching?.45:1);
    src.buffer=this.buffers.get(key);src.playbackRate.value=(motion==='land'?.90:motion==='run'?1.01:.96)+(variant%3-1)*.012;gain.gain.value=volume;src.connect(gain);
    if(pan){pan.pan.value=own?0:Math.max(-1,Math.min(1,(-(e.x-p.x)*Math.cos(p.yaw)+(e.z-p.z)*Math.sin(p.yaw))/(d||1)));gain.connect(pan);pan.connect(ctx.destination)}else gain.connect(ctx.destination);
    src.onended=()=>{src.disconnect();gain.disconnect();pan?.disconnect()};src.start();this.played++;

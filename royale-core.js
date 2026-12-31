@@ -9,6 +9,9 @@ const WEAPONS=[
  {name:'Pistolet maszynowy',mag:32,rate:.075,reload:1.6,damage:16,range:48,spread:.035,pellets:1}
 ];
 const DIFFICULTIES={easy:{name:'Łatwy',reaction:.8,jitter:.35,vision:35,miss:.11,damage:.65},normal:{name:'Normalny',reaction:.35,jitter:.25,vision:45,miss:.055,damage:1},hard:{name:'Trudny',reaction:.2,jitter:.15,vision:55,miss:.025,damage:1.2}};
+const BOT_COUNTS=[7,15,23,39];
+const crouchAmount=a=>clamp(a.crouch||0,0,1),actorHeight=a=>1.8-.65*crouchAmount(a),eyeHeight=a=>1.6-.57*crouchAmount(a),muzzleHeight=a=>1.45-.5*crouchAmount(a),collisionHeight=a=>1.75-.6*crouchAmount(a),aimHeight=a=>muzzleHeight(a)-.03*crouchAmount(a);
+function botCount(value){return Number.isInteger(value)?clamp(value,0,39):23}
 function rng(seed){return()=>{seed=(Math.imul(seed,1664525)+1013904223)|0;return(seed>>>0)/4294967296}}
 function noise(x,z){const v=Math.sin(x*127.1+z*311.7)*43758.5453;return v-Math.floor(v)}
 function createWorld(){const blocks=[],grid=new Map(),props=[];for(let z=0;z+24<1024;z+=24)for(let x=0;x+24<1024;x+=24){const n=noise(x+13,z+9),park=n<.12;if(park){for(let i=0;i<4;i++)props.push({type:'tree',x:x+10+noise(x+i,z)*10,z:z+10+noise(x,z+i)*10,y:0,h:5,r:.6});continue}const b={id:blocks.length,type:'building',x:x+15,z:z+15,y:0,w:14,d:14,h:8+Math.floor(noise(x,z)*5)*3,style:Math.floor(n*3)};blocks.push(b);grid.set((x/24)+','+(z/24),b);if(n>.35)props.push({type:'car',x:x+6.6,z:z+12,y:0,w:1.55,d:3.5,h:1.35,r:1,hp:100});if(n>.65)props.push({type:'crate',x:x+6.8,z:z+5,y:0,w:1,d:1,h:1,r:.6,hp:80})}const propGrid=new Map();props.forEach((e,id)=>{e.id=id;const key=Math.floor(e.x/24)+','+Math.floor(e.z/24);if(!propGrid.has(key))propGrid.set(key,[]);propGrid.get(key).push(e)});return{blocks,grid,props,propGrid,size:1024}}
@@ -24,7 +27,7 @@ function inside(x,z,b,r=0){return x>b.x-b.w/2-r&&x<b.x+b.w/2+r&&z>b.z-b.d/2-r&&z
 function boxHit(o,v,b,max=Infinity){let near=0,far=max;for(const [axis,half,center]of [['x',b.w/2,b.x],['y',b.h/2,b.y+b.h/2],['z',b.d/2,b.z]]){const delta=o[axis]-center;if(Math.abs(v[axis])<1e-8){if(Math.abs(delta)>half)return Infinity;continue}let a=(-half-delta)/v[axis],c=(half-delta)/v[axis];if(a>c)[a,c]=[c,a];near=Math.max(near,a);far=Math.min(far,c);if(far<near)return Infinity}return near>.01?near:far>.01?far:Infinity}
 function rampHeight(b,x,z){const dx=x-b.x,dz=z-b.z,c=Math.cos(b.rot),s=Math.sin(b.rot),along=dx*s+dz*c,side=dx*c-dz*s;return Math.abs(side)<=2.02&&Math.abs(along)<=2.02?b.y+(along+2)*.75:null}
 function newStats(){return{damageDealt:0,damageTaken:0,shotsFired:0,shotsHit:0,headshots:0,assists:0,respawns:0,buildsPlaced:0,healthShared:0,ammoShared:0,healthReceived:0,ammoReceived:0}}
-function actor(id,x,z,random){return{id,x,z,y:0,vy:0,yaw:random()*TAU,hp:100,shield:50,medkits:id?1:0,smokeCount:id?0:2,radius:.34,grounded:true,coyote:.12,jumpBuffer:0,vx:0,vz:0,alive:true,cooldown:random()*1.5,reload:0,weapon:id?1:0,ammo:id?30:16,reserve:id?180:72,inventory:id?[]:[{kind:0,rarity:0,ammo:16,reserve:72}],slot:0,wood:id?30:200,kills:0,stats:newStats(),walk:0,route:null,think:0,flash:0}}
+function actor(id,x,z,random){return{id,x,z,y:0,vy:0,crouch:0,crouching:false,crouchBlocked:false,yaw:random()*TAU,hp:100,shield:50,medkits:id?1:0,smokeCount:id?0:2,radius:.34,grounded:true,coyote:.12,jumpBuffer:0,vx:0,vz:0,alive:true,cooldown:random()*1.5,reload:0,weapon:id?1:0,ammo:id?30:16,reserve:id?180:72,inventory:id?[]:[{kind:0,rarity:0,ammo:16,reserve:72}],slot:0,wood:id?30:200,kills:0,stats:newStats(),walk:0,route:null,think:0,flash:0}}
 function advanceShots(a,dt){
  // Visual impulses only. Keep enough history for overlapping automatic fire.
  const shots=a.shots;
@@ -49,7 +52,8 @@ function updateGait(a,dx,dz,dt,floor,impact){
  if(speed<.008)g.x=g.z=0;
  // Full cycles per second. During contact the foot travels precisely
  // one cycle length per cycle, in the opposite direction to the body.
- g.cadence=.82+.22*Math.min(speed,6)+.14*Math.abs(g.x)/(speed||1);
+ const standingCadence=.82+.22*Math.min(speed,6)+.14*Math.abs(g.x)/(speed||1);
+ g.cadence=standingCadence+(.9+.65*speed-standingCadence)*crouchAmount(a);
  if(a.grounded){
   if(g.flying){
    // Absorb the actual impact quickly, then rise more slowly. Landing
@@ -96,8 +100,8 @@ function updateGait(a,dx,dz,dt,floor,impact){
  }
 }
 class Match{
- constructor(options={}){this.world=options.world||createWorld();this.random=rng(options.seed||Date.now());this.botCount=options.bots??23;this.stormEnabled=options.stormEnabled!==false;this.difficulty=DIFFICULTIES[options.difficulty]?options.difficulty:'normal';this.mode=['squads','training'].includes(options.mode)?options.mode:'solo';this.reset()}
- reset(){this.footsteps=[];this.nextFootstepId=1;this.smokeGrenades=[];this.smokes=[];this.nextSmokeId=1;this.squadOrder={type:'follow',issued:false,serial:0,point:null};this.teamPing=null;this.harvested=new Set();for(const prop of this.world.props)prop.hp=prop.type==='car'?100:80;this.phase='ready';this.time=0;this.actors=[];this.loot=[];this.builds=[];this.tracers=[];this.feed=[];this.events=[];this.buildMode=false;this.buildType='wall';this.buildRotation=0;this.nextBuild=1;this.shootTimer=0;this.zone={x:507,z:507,r:180,fromX:507,fromZ:507,fromR:180,toX:507,toZ:507,toR:180,index:0,stage:'wait',timer:35,duration:35};this.player=actor(0,507,507,this.random);this.actors.push(this.player);for(let i=1;i<=this.botCount;i++){const pos=this.spawnPoint(45,155);const bot=actor(i,pos.x,pos.z,this.random);bot.weapon=i%WEAPONS.length;bot.ammo=WEAPONS[bot.weapon].mag;this.actors.push(bot)}for(let i=0;i<95;i++){const pos=this.spawnPoint(5,170);this.addLoot(i%5===0?'weapon':i%5===1?'ammo':i%5===2?'wood':i%5===3?'shield':'health',pos,Math.floor(this.random()*5),Math.min(3,Math.floor(this.random()*4)))}for(let i=0;i<3;i++)this.addLoot('weapon',{x:507+(i+1)*1.2,z:510},i+1,i%3+1);this.addLoot('wood',{x:505,z:509});this.addLoot('shield',{x:506,z:510});const chestRandom=rng(6136);for(let i=0;i<18;i++)this.addLoot('chest',this.spawnPoint(18,155,chestRandom),0,1);this.buildCooldown=0;this.lastDamage=null;this.lastHit=null;this.hitMarker=0;this.preview=null;this.result=null;this.playerElimination=null;for(const a of this.actors)a.team=a.id}
+ constructor(options={}){this.world=options.world||createWorld();this.random=rng(options.seed||Date.now());this.botCount=botCount(options.bots??23);this.stormEnabled=options.stormEnabled!==false;this.difficulty=DIFFICULTIES[options.difficulty]?options.difficulty:'normal';this.mode=['squads','training'].includes(options.mode)?options.mode:'solo';this.reset()}
+ reset(bots=this.botCount){this.botCount=botCount(bots);this.footsteps=[];this.nextFootstepId=1;this.smokeGrenades=[];this.smokes=[];this.nextSmokeId=1;this.squadOrder={type:'follow',issued:false,serial:0,point:null};this.teamPing=null;this.harvested=new Set();for(const prop of this.world.props)prop.hp=prop.type==='car'?100:80;this.phase='ready';this.time=0;this.actors=[];this.loot=[];this.builds=[];this.tracers=[];this.feed=[];this.events=[];this.buildMode=false;this.buildType='wall';this.buildRotation=0;this.nextBuild=1;this.shootTimer=0;this.zone={x:507,z:507,r:180,fromX:507,fromZ:507,fromR:180,toX:507,toZ:507,toR:180,index:0,stage:'wait',timer:35,duration:35};this.player=actor(0,507,507,this.random);this.actors.push(this.player);for(let i=1;i<=this.botCount;i++){const pos=this.spawnPoint(45,155);const bot=actor(i,pos.x,pos.z,this.random);bot.weapon=i%WEAPONS.length;bot.ammo=WEAPONS[bot.weapon].mag;this.actors.push(bot)}for(let i=0;i<95;i++){const pos=this.spawnPoint(5,170);this.addLoot(i%5===0?'weapon':i%5===1?'ammo':i%5===2?'wood':i%5===3?'shield':'health',pos,Math.floor(this.random()*5),Math.min(3,Math.floor(this.random()*4)))}for(let i=0;i<3;i++)this.addLoot('weapon',{x:507+(i+1)*1.2,z:510},i+1,i%3+1);this.addLoot('wood',{x:505,z:509});this.addLoot('shield',{x:506,z:510});const chestRandom=rng(6136);for(let i=0;i<18;i++)this.addLoot('chest',this.spawnPoint(18,155,chestRandom),0,1);this.buildCooldown=0;this.lastDamage=null;this.lastHit=null;this.hitMarker=0;this.preview=null;this.result=null;this.playerElimination=null;for(const a of this.actors)a.team=a.id}
  spawnPoint(min,max,random=this.random){for(let i=0;i<500;i++){const a=random()*TAU,r=min+random()*(max-min),x=515+Math.cos(a)*r,z=515+Math.sin(a)*r;if(this.free(x,z,0,.5)&&!this.actors.some(o=>dist(o,{x,z})<3))return{x,z}}return{x:507,z:483}}
  start(playerSkin=this.player.skin,skinIds=root.RoyaleSkins?.list||[],mode=this.mode,difficulty=this.difficulty,stormEnabled=this.stormEnabled){
   this.stormEnabled=stormEnabled!==false;this.difficulty=DIFFICULTIES[difficulty]?difficulty:'normal';this.mode=['squads','training'].includes(mode)?mode:'solo';if(this.mode==='training')this.setupTraining();else if(!this.hasStorm())this.zone={...this.zone,x:512,z:512,r:2000,fromX:512,fromZ:512,fromR:2000,toX:512,toZ:512,toR:2000};this.setupTeams();
@@ -250,11 +254,11 @@ class Match{
   }
  }
  notice(text){this.events.push({text,life:3});if(this.events.length>3)this.events.shift()}
- free(x,z,y=0,r=.34){
+ free(x,z,y=0,r=.34,height=1.75){
   if(x<1||z<1||x>1023||z>1023)return false;
-  for(const b of blockNear(this.world,x,z,r))if(y<b.h-.05&&y+1.75>b.y+.1&&inside(x,z,b,r))return false;
-  for(const e of nearProps(this.world,x,z,r+3)){if(this.harvested.has(e.id))continue;const b=propBounds(e);if(y<b.h-.05&&y+1.75>(b.y||0)+.1&&inside(x,z,b,r))return false}
-  for(const b of this.builds)if(b.hp>0&&b.type==='wall'&&y<b.y+3-.05&&y+1.75>b.y+.05&&inside(x,z,b,r))return false;return true;
+  for(const b of blockNear(this.world,x,z,r))if(y<b.h-.05&&y+height>b.y+.1&&inside(x,z,b,r))return false;
+  for(const e of nearProps(this.world,x,z,r+3)){if(this.harvested.has(e.id))continue;const b=propBounds(e);if(y<b.h-.05&&y+height>(b.y||0)+.1&&inside(x,z,b,r))return false}
+  for(const b of this.builds)if(b.hp>0&&b.type==='wall'&&y<b.y+3-.05&&y+height>b.y+.05&&inside(x,z,b,r))return false;for(const b of this.builds)if(b.hp>0){const ceiling=b.type==='floor'&&inside(x,z,b,r)?b.y-.12:b.type==='ramp'?rampHeight(b,x,z):null;if(ceiling!==null&&ceiling>y+.48&&ceiling<y+height-.015)return false}return true;
  }
  safePoint(x,z,radius=14){
   if(this.free(x,z,0,.4))return{x,z};
@@ -274,22 +278,27 @@ class Match{
   const cx=((x%24)+24)%24,cz=((z%24)+24)%24;
   return cx<5.5||cz<5.5?'asphalt':cx<8||cz<8||cx>22||cz>22?'concrete':'grass';
  }
+ updateStance(a,wanted,dt){
+  a.crouchBlocked=!wanted&&(a.crouch||0)>.001&&!this.free(a.x,a.z,a.y,a.radius,1.75);
+  a.crouching=!!wanted||a.crouchBlocked;const target=Number(a.crouching);
+  a.crouch=(a.crouch||0)+(target-(a.crouch||0))*(1-Math.exp(-dt*14));if(Math.abs(a.crouch-target)<.001)a.crouch=target;
+ }
  move(a,dx,dz,dt,jump=false){
   if(!a.alive)return;const ox=a.x,oz=a.z,oldY=a.y,oldPhase=a.gait?.phase||0,wasGrounded=a.grounded;
   let impact=0;
-  if(this.free(a.x+dx,a.z,a.y))a.x+=dx;if(this.free(a.x,a.z+dz,a.y))a.z+=dz;
+  if(this.free(a.x+dx,a.z,a.y,a.radius,collisionHeight(a)))a.x+=dx;if(this.free(a.x,a.z+dz,a.y,a.radius,collisionHeight(a)))a.z+=dz;
   const floor=this.ground(a.x,a.z,a.y);a.coyote=a.grounded?.12:Math.max(0,(a.coyote||0)-dt);a.jumpBuffer=jump?.12:Math.max(0,(a.jumpBuffer||0)-dt);
   if(a.jumpBuffer>0&&a.coyote>0){a.vy=7.6;a.grounded=false;a.coyote=0;a.jumpBuffer=0}
   if(a.grounded&&floor>=a.y-.55){a.y=floor;a.vy=0}else{
    a.vy-=20*dt;a.y+=a.vy*dt;
-   if(a.vy>0)for(const b of this.builds){const ceiling=b.type==='floor'&&inside(a.x,a.z,b)?b.y:b.type==='ramp'?rampHeight(b,a.x,a.z):null;if(b.hp>0&&ceiling!==null&&oldY+1.75<=ceiling+.02&&a.y+1.75>ceiling){a.y=ceiling-1.75;a.vy=0}}
+   if(a.vy>0)for(const b of this.builds){const ceiling=b.type==='floor'&&inside(a.x,a.z,b)?b.y:b.type==='ramp'?rampHeight(b,a.x,a.z):null;if(b.hp>0&&ceiling!==null&&oldY+collisionHeight(a)<=ceiling+.02&&a.y+collisionHeight(a)>ceiling){a.y=ceiling-collisionHeight(a);a.vy=0}}
    if(a.y<=floor){impact=-a.vy;a.y=floor;a.vy=0;a.grounded=true}else a.grounded=false;
   }
   a.walk+=Math.hypot(a.x-ox,a.z-oz)*2.8;
   updateGait(a,a.x-ox,a.z-oz,dt,floor,impact);
   const distance=Math.hypot(a.x-ox,a.z-oz),speed=dt>0?distance/dt:0;
   if(dt>0&&this.phase==='play'&&a.grounded&&((!wasGrounded&&impact>3)||(speed>.6&&distance>.002&&Math.floor(oldPhase*2)!==Math.floor((a.gait?.phase||0)*2)))){
-   this.footsteps.push({id:this.nextFootstepId++,time:this.time,actorId:a.id,x:a.x,y:a.y,z:a.z,surface:this.surfaceAt(a.x,a.z,a.y),speed,landing:!wasGrounded});if(this.footsteps.length>96)this.footsteps.shift();
+   this.footsteps.push({id:this.nextFootstepId++,time:this.time,actorId:a.id,x:a.x,y:a.y,z:a.z,surface:this.surfaceAt(a.x,a.z,a.y),speed,crouching:crouchAmount(a)>.5,landing:!wasGrounded});if(this.footsteps.length>96)this.footsteps.shift();
   }
  }
 
@@ -298,7 +307,7 @@ class Match{
  d=Math.abs(den)<1e-8?Infinity:(b.y+1.5+along*.75-origin.y)/den;const x=origin.x+dir.x*d,z=origin.z+dir.z*d;if(d<.02||rampHeight(b,x,z)===null)d=Infinity;
  }else d=boxHit(origin,dir,b.type==='floor'?{...b,y:b.y-.12,h:.16}:b,result.d);if(d<result.d)result={d,type:'build',object:b}}
  for(const e of nearProps(this.world,(minX+maxX)/2,(minZ+maxZ)/2,Math.max(maxX-minX,maxZ-minZ)/2+3)){if(this.harvested.has(e.id))continue;const d=boxHit(origin,dir,propBounds(e),result.d);if(d<result.d)result={d,type:'prop',object:e}}
- if(bodies)for(const a of this.actors){if(!a.alive||a.id===ignore)continue;const d=boxHit(origin,dir,{x:a.x,z:a.z,y:a.y,w:.65,d:.65,h:1.8},result.d);if(d<result.d)result={d,type:'actor',object:a}}
+ if(bodies)for(const a of this.actors){if(!a.alive||a.id===ignore)continue;const d=boxHit(origin,dir,{x:a.x,z:a.z,y:a.y,w:.65,d:.65,h:actorHeight(a)},result.d);if(d<result.d)result={d,type:'actor',object:a}}
  if(dir.y<-.00001){const d=-origin.y/dir.y;if(d>.02&&d<result.d)result={d,type:'ground',object:null}}return{...result,x:origin.x+dir.x*result.d,y:origin.y+dir.y*result.d,z:origin.z+dir.z*result.d}}
  damage(target,amount,attacker=null,storm=false){if(storm&&!this.hasStorm()||!target.alive||this.phase!=='play'||!Number.isFinite(amount)||amount<=0||this.mode==='training'&&target===this.player||this.protectionRemaining(target)>0||!storm&&this.sameTeam(target,attacker))return;
   const actual=Math.min(target.hp,Math.max(0,amount-(storm?0:target.shield)))+(storm?0:Math.min(target.shield,amount));target.stats.damageTaken+=actual;
@@ -313,10 +322,10 @@ class Match{
    else if(teams.size===1)this.finish(true);
    else if(target.id===0)this.notice('ODRODZENIE ZA 10 S · OBSERWUJESZ SOJUSZNIKA');
   }else if(target.id===0)this.finish(false,this.playerElimination.name,this.playerElimination.id);else if(this.actors.filter(a=>a.alive).length===1&&this.player.alive)this.finish(true)}
- finish(win,eliminatedBy=null,eliminatedById=null){if(this.phase==='over')return;this.phase='over';for(const a of this.actors)a.respawnAt=null;this.result={stormEnabled:this.hasStorm(),stats:{...this.player.stats},teamSupport:this.teammates().reduce((s,a)=>({health:s.health+a.stats.healthShared,ammo:s.ammo+a.stats.ammoShared,builds:s.builds+a.stats.buildsPlaced}),{health:0,ammo:0,builds:0}),win,eliminatedBy:win?null:eliminatedBy,eliminatedById:win?null:eliminatedById,mode:this.mode,teamKills:this.teammates().reduce((n,a)=>n+a.kills,0),place:this.mode==='training'?null:(this.mode==='squads'?this.livingTeams().size:this.actors.filter(a=>a.alive).length)+(win?0:1),kills:this.player.kills,time:this.time};this.notice(win?'ZWYCIĘSTWO!':'KONIEC MECZU')}
+ finish(win,eliminatedBy=null,eliminatedById=null){if(this.phase==='over')return;this.phase='over';for(const a of this.actors)a.respawnAt=null;this.result={participants:this.actors.length,botCount:this.actors.length-1,stormEnabled:this.hasStorm(),stats:{...this.player.stats},teamSupport:this.teammates().reduce((s,a)=>({health:s.health+a.stats.healthShared,ammo:s.ammo+a.stats.ammoShared,builds:s.builds+a.stats.buildsPlaced}),{health:0,ammo:0,builds:0}),win,eliminatedBy:win?null:eliminatedBy,eliminatedById:win?null:eliminatedById,mode:this.mode,teamKills:this.teammates().reduce((n,a)=>n+a.kills,0),place:this.mode==='training'?null:(this.mode==='squads'?this.livingTeams().size:this.actors.filter(a=>a.alive).length)+(win?0:1),kills:this.player.kills,time:this.time};this.notice(win?'ZWYCIĘSTWO!':'KONIEC MECZU')}
  fire(a,direction,options={}){if(this.phase!=='play'||!a.alive||a.cooldown>0||a.reload>0)return false;const gun=WEAPONS[a.weapon];if(a.ammo<=0){this.reloadActor(a);return false}if(this.mode==='training'&&a!==this.player)return false;a.stats.shotsFired++;a.ammo--;a.cooldown=gun.rate;a.flash=.08;a.fireHold=.36;
   (a.shots??=[]).unshift({age:0,aimed:!!options.aim,drift:Math.sin(a.ammo*2.4+1)});
-  if(a.id)a.viewPitch=Math.asin(clamp(direction.y,-1,1));const origin={x:a.x,y:a.y+1.45,z:a.z},rarity=a.inventory[a.slot]?.rarity||0;let hit=false,headHit=false;for(let n=0;n<gun.pellets;n++){const dir={x:direction.x+(this.random()-.5)*gun.spread*(options.aim?.38:1),y:direction.y+(this.random()-.5)*gun.spread*(options.aim?.38:1),z:direction.z+(this.random()-.5)*gun.spread*(options.aim?.38:1)};const len=Math.hypot(dir.x,dir.y,dir.z);dir.x/=len;dir.y/=len;dir.z/=len;const result=this.trace(origin,dir,gun.range,a.id);if(result.type==='actor'&&!this.sameTeam(a,result.object)&&this.protectionRemaining(result.object)===0){const head=result.y>result.object.y+1.48,mult=head?(gun.pellets>1?1.2:1.6):1,falloff=gun.pellets>1?clamp(1-result.d/45,.35,1):clamp(1-Math.max(0,result.d-25)/200,.65,1),damage=gun.damage*(1+rarity*.12)*mult*falloff*(a.id?.78*this.botSkill(a).damage:1);if(!hit)a.stats.shotsHit++;if(head&&!headHit)a.stats.headshots++;headHit=headHit||head;this.damage(result.object,damage,a);if(!a.id)this.lastHit={time:this.time,amount:Math.round(damage),head,shield:result.object.shield>0};hit=true}if(result.type==='prop'){this.hurtProp(result.object,gun.damage)}if(result.type==='build'){result.object.hp-=gun.damage;if(result.object.hp<=0)this.notice('KONSTRUKCJA ZNISZCZONA')}if(n===0)this.tracers.push({actorId:a.id,from:origin,to:result,life:.08,player:a.id===0})}if(a.inventory[a.slot])a.inventory[a.slot].ammo=a.ammo;if(!a.id){if(hit)this.hitMarker=.15}return true}
+  if(a.id)a.viewPitch=Math.asin(clamp(direction.y,-1,1));const origin={x:a.x,y:a.y+muzzleHeight(a),z:a.z},rarity=a.inventory[a.slot]?.rarity||0;let hit=false,headHit=false;for(let n=0;n<gun.pellets;n++){const dir={x:direction.x+(this.random()-.5)*gun.spread*(options.aim?.38:1),y:direction.y+(this.random()-.5)*gun.spread*(options.aim?.38:1),z:direction.z+(this.random()-.5)*gun.spread*(options.aim?.38:1)};const len=Math.hypot(dir.x,dir.y,dir.z);dir.x/=len;dir.y/=len;dir.z/=len;const result=this.trace(origin,dir,gun.range,a.id);if(result.type==='actor'&&!this.sameTeam(a,result.object)&&this.protectionRemaining(result.object)===0){const head=result.y>result.object.y+actorHeight(result.object)-.32+.12*crouchAmount(result.object),mult=head?(gun.pellets>1?1.2:1.6):1,falloff=gun.pellets>1?clamp(1-result.d/45,.35,1):clamp(1-Math.max(0,result.d-25)/200,.65,1),damage=gun.damage*(1+rarity*.12)*mult*falloff*(a.id?.78*this.botSkill(a).damage:1);if(!hit)a.stats.shotsHit++;if(head&&!headHit)a.stats.headshots++;headHit=headHit||head;this.damage(result.object,damage,a);if(!a.id)this.lastHit={time:this.time,amount:Math.round(damage),head,shield:result.object.shield>0};hit=true}if(result.type==='prop'){this.hurtProp(result.object,gun.damage)}if(result.type==='build'){result.object.hp-=gun.damage;if(result.object.hp<=0)this.notice('KONSTRUKCJA ZNISZCZONA')}if(n===0)this.tracers.push({actorId:a.id,from:origin,to:result,life:.08,player:a.id===0})}if(a.inventory[a.slot])a.inventory[a.slot].ammo=a.ammo;if(!a.id){if(hit)this.hitMarker=.15}return true}
  hurtProp(prop,amount){if(this.harvested.has(prop.id))return;prop.hp-=amount;if(prop.hp<=0)this.harvested.add(prop.id)}
 
  reloadActor(a){if(a.reload>0||a.ammo>=WEAPONS[a.weapon].mag||a.reserve<=0)return false;a.reload=WEAPONS[a.weapon].reload;return true}
@@ -331,7 +340,7 @@ class Match{
  }
 
  pickup(){const e=this.nearestLoot(),a=this.player;if(this.phase!=='play'||!e)return false;if(e.type==='chest')return this.openChest(e,a);if(e.type==='weapon'){const slot=a.inventory.findIndex(g=>g.kind===e.kind);if(slot>=0){a.inventory[slot].rarity=Math.max(a.inventory[slot].rarity,e.rarity);a.inventory[slot].reserve+=WEAPONS[e.kind].mag*2;if(slot===a.slot)a.reserve=a.inventory[slot].reserve;this.selectSlot(slot)}else{if(a.inventory.length>=5)return false;a.inventory.push({kind:e.kind,rarity:e.rarity,ammo:WEAPONS[e.kind].mag,reserve:WEAPONS[e.kind].mag*3});this.selectSlot(a.inventory.length-1)}}else if(e.type==='smoke'){if(a.smokeCount>=4)return false;a.smokeCount++}else if(e.type==='ammo'){a.reserve+=WEAPONS[a.weapon].mag*3;a.inventory[a.slot].reserve=a.reserve}else if(e.type==='wood')a.wood+=50;else if(e.type==='shield'){if(a.shield>=100)return false;a.shield=Math.min(100,a.shield+50)}else if(e.type==='health'){if(a.hp>=100)return false;a.hp=Math.min(100,a.hp+50)}e.taken=true;this.notice(e.type==='weapon'?'PODNIESIONO: '+WEAPONS[e.kind].name:e.type==='wood'?'+50 DREWNA':e.type==='shield'?'+50 OSŁONY':e.type==='health'?'+50 ZDROWIA':'UZUPEŁNIONO AMUNICJĘ');return true}
- previewBuild(){const a=this.player,rot=this.buildRotation*Math.PI/2,x=Math.round((a.x+Math.sin(a.yaw)*4)/4)*4,z=Math.round((a.z+Math.cos(a.yaw)*4)/4)*4,y=Math.max(0,Math.round(a.y/3)*3),wall=this.buildType==='wall',across=(this.buildRotation%2)===0;const b={type:this.buildType,x,z,y,rot,w:wall?(across?4:.18):4,d:wall?(across?.18:4):4,h:wall?3:this.buildType==='ramp'?3:.16,hp:200,id:this.nextBuild};let reason='';if(a.wood<10)reason='BRAK DREWNA';if(x<3||z<3||x>1021||z>1021)reason='POZA MAPĄ';if(blockNear(this.world,x,z,4).some(o=>y<o.h&&Math.abs(o.x-x)<7+b.w/2&&Math.abs(o.z-z)<7+b.d/2))reason='BUDYNEK BLOKUJE MIEJSCE';if(this.builds.some(o=>o.hp>0&&o.type===b.type&&Math.abs(o.x-x)<.1&&Math.abs(o.z-z)<.1&&Math.abs(o.y-y)<.1&&(o.rot===rot||b.type==='floor'||b.type==='wall'&&Math.abs(Math.sin(o.rot-rot))<.01)))reason='JUŻ ZBUDOWANO';if(this.actors.some(o=>o.alive&&wall&&inside(o.x,o.z,b,.4)&&o.y<b.y+3&&o.y+1.75>b.y))reason='POSTAĆ STOI W TYM MIEJSCU';if(nearProps(this.world,x,z,6).some(e=>!this.harvested.has(e.id)&&y<e.h&&boundsOverlap(b,propBounds(e))))reason='PRZESZKODA BLOKUJE MIEJSCE';if(y>0&&!this.builds.some(o=>o.hp>0&&Math.hypot(o.x-x,o.z-z)<6&&Math.abs((o.type==='ramp'?o.y+3:o.y)-y)<.2))reason='BRAK PODPARCIA';return{...b,valid:!reason,reason}}
+ previewBuild(){const a=this.player,rot=this.buildRotation*Math.PI/2,x=Math.round((a.x+Math.sin(a.yaw)*4)/4)*4,z=Math.round((a.z+Math.cos(a.yaw)*4)/4)*4,y=Math.max(0,Math.round(a.y/3)*3),wall=this.buildType==='wall',across=(this.buildRotation%2)===0;const b={type:this.buildType,x,z,y,rot,w:wall?(across?4:.18):4,d:wall?(across?.18:4):4,h:wall?3:this.buildType==='ramp'?3:.16,hp:200,id:this.nextBuild};let reason='';if(a.wood<10)reason='BRAK DREWNA';if(x<3||z<3||x>1021||z>1021)reason='POZA MAPĄ';if(blockNear(this.world,x,z,4).some(o=>y<o.h&&Math.abs(o.x-x)<7+b.w/2&&Math.abs(o.z-z)<7+b.d/2))reason='BUDYNEK BLOKUJE MIEJSCE';if(this.builds.some(o=>o.hp>0&&o.type===b.type&&Math.abs(o.x-x)<.1&&Math.abs(o.z-z)<.1&&Math.abs(o.y-y)<.1&&(o.rot===rot||b.type==='floor'||b.type==='wall'&&Math.abs(Math.sin(o.rot-rot))<.01)))reason='JUŻ ZBUDOWANO';if(this.actors.some(o=>o.alive&&wall&&inside(o.x,o.z,b,.4)&&o.y<b.y+3&&o.y+collisionHeight(o)>b.y))reason='POSTAĆ STOI W TYM MIEJSCU';if(nearProps(this.world,x,z,6).some(e=>!this.harvested.has(e.id)&&y<e.h&&boundsOverlap(b,propBounds(e))))reason='PRZESZKODA BLOKUJE MIEJSCE';if(y>0&&!this.builds.some(o=>o.hp>0&&Math.hypot(o.x-x,o.z-z)<6&&Math.abs((o.type==='ramp'?o.y+3:o.y)-y)<.2))reason='BRAK PODPARCIA';return{...b,valid:!reason,reason}}
  placeBuild(){if(this.phase!=='play'||!this.player.alive||!this.buildMode||this.buildCooldown>0)return false;const b=this.previewBuild();if(!b.valid){this.notice(b.reason);return false}if(this.mode!=='training')this.player.wood-=10;this.player.stats.buildsPlaced++;this.builds.push({...b,id:this.nextBuild++});this.buildCooldown=.18;return true}
  removeBuild(direction=null){
   if(this.phase!=='play'||!this.player.alive)return false;const a=this.player,origin={x:a.x,y:a.y+1.1,z:a.z},hit=this.trace(origin,direction||{x:Math.sin(a.yaw),y:0,z:Math.cos(a.yaw)},6,a.id,false);
@@ -432,7 +441,7 @@ class Match{
   for(const b of [ramp,floor]){
    if(b.x<3||b.z<3||b.x>1021||b.z>1021||Math.hypot(b.x-this.zone.x,b.z-this.zone.z)>this.zone.r-5)return false;
    if(blockNear(this.world,b.x,b.z,4).some(o=>b.y<o.h&&boundsOverlap(b,o))||nearProps(this.world,b.x,b.z,6).some(o=>!this.harvested.has(o.id)&&b.y<o.h&&boundsOverlap(b,propBounds(o)))||this.builds.some(o=>o.hp>0&&o.y<b.y+b.h+.1&&o.y+o.h>b.y-.1&&boundsOverlap(b,o)))return false;
-   if(this.actors.some(o=>o.alive&&o.y+1.75>b.y-.12&&o.y<b.y+b.h&&inside(o.x,o.z,b,.4)))return false;
+   if(this.actors.some(o=>o.alive&&o.y+collisionHeight(o)>b.y-.12&&o.y<b.y+b.h&&inside(o.x,o.z,b,.4)))return false;
   }
   // The ramp rests on the ground; the adjoining floor touches its upper edge.
   this.builds.push(ramp,floor);this.nextBuild+=2;a.stats.buildsPlaced+=2;a.wood-=20;a.nextPlatformAt=this.time+18;
@@ -457,10 +466,10 @@ class Match{
   a.think-=dt;
   if(a.think<=0){
    a.think=skill.reaction+this.random()*skill.jitter;let target=null,d=skill.vision;
-   for(const b of this.actors){if(b===a||!b.alive||this.sameTeam(a,b)||order?.type==='defend'&&dist(b,anchor)>24||this.smokeBlocks({x:a.x,y:a.y+1.45,z:a.z},{x:b.x,y:b.y+1.45,z:b.z}))continue;const dd=dist(a,b);if(dd<d){d=dd;target=b}}
-   if(ping?.type==='enemy'){const marked=this.actors.find(b=>b.id===ping.actorId&&b.alive);if(marked&&dist(a,marked)<45&&!this.smokeBlocks({x:a.x,y:a.y+1.45,z:a.z},{x:marked.x,y:marked.y+1.45,z:marked.z})&&(!order||order.type!=='defend'||dist(marked,anchor)<24)){target=marked;d=dist(a,marked)}}
+   for(const b of this.actors){if(b===a||!b.alive||this.sameTeam(a,b)||order?.type==='defend'&&dist(b,anchor)>24||this.smokeBlocks({x:a.x,y:a.y+muzzleHeight(a),z:a.z},{x:b.x,y:b.y+aimHeight(b),z:b.z}))continue;const dd=dist(a,b);if(dd<d){d=dd;target=b}}
+   if(ping?.type==='enemy'){const marked=this.actors.find(b=>b.id===ping.actorId&&b.alive);if(marked&&dist(a,marked)<45&&!this.smokeBlocks({x:a.x,y:a.y+muzzleHeight(a),z:a.z},{x:marked.x,y:marked.y+aimHeight(marked),z:marked.z})&&(!order||order.type!=='defend'||dist(marked,anchor)<24)){target=marked;d=dist(a,marked)}}
    a.target=target;a.canSee=false;a.blocker=null;
-   if(target&&d<30){const dx=target.x-a.x,dz=target.z-a.z,dy=target.y-a.y,len=Math.hypot(dx,dz,dy)||1;const shot=this.trace({x:a.x,y:a.y+1.45,z:a.z},{x:dx/len,y:dy/len,z:dz/len},len,a.id,false);a.canSee=shot.d>=len-.5;if(shot.type==='build'||shot.type==='prop')a.blocker=shot}
+   if(target&&d<30){const dx=target.x-a.x,dz=target.z-a.z,dy=target.y+aimHeight(target)-(a.y+muzzleHeight(a)),len=Math.hypot(dx,dz,dy)||1;const shot=this.trace({x:a.x,y:a.y+muzzleHeight(a),z:a.z},{x:dx/len,y:dy/len,z:dz/len},len,a.id,false);a.canSee=shot.d>=len-.5;if(shot.type==='build'||shot.type==='prop')a.blocker=shot}
   }
   if(this.mode==='squads'&&(!a.lootScanAt||this.time>=a.lootScanAt)){a.lootScanAt=this.time+.5;a.lootTarget=this.findBotLoot(a)}
   const target=a.target?.alive&&!this.sameTeam(a,a.target)?a.target:null,outside=this.hasStorm()&&Math.hypot(a.x-this.zone.x,a.z-this.zone.z)>this.zone.r-5;
@@ -470,14 +479,14 @@ class Match{
   if(!outside&&this.botBuildForOrder(a)){this.move(a,0,0,dt);return}
   if(a.lootTarget&&(a.lootTarget.taken||!this.botLootScore(a,a.lootTarget))){a.lootTarget=null;a.route=null}
   if(!outside&&a.lootTarget)this.botPickup(a,a.lootTarget);
-  const obscured=target&&this.smokeBlocks({x:a.x,y:a.y+1.45,z:a.z},{x:target.x,y:target.y+1.45,z:target.z});if(obscured){a.canSee=false;a.blocker=null;a.target=null}
+  const obscured=target&&this.smokeBlocks({x:a.x,y:a.y+muzzleHeight(a),z:a.z},{x:target.x,y:target.y+aimHeight(target),z:target.z});if(obscured){a.canSee=false;a.blocker=null;a.target=null}
   if(target&&!obscured&&!outside&&(!order||dist(a,anchor)<12||dist(a,target)<8)&&dist(a,target)<28&&(a.canSee||a.blocker)){
    if(a.canSee&&(!order||order.type==='defend')&&this.botBuildPlatform(a,target)){this.move(a,0,0,dt);return}
    if(a.canSee&&(!order||order.type==='defend')&&this.botBuildCover(a,target)){a.think=0;this.move(a,0,0,dt);return}
    a.yaw=Math.atan2(target.x-a.x,target.z-a.z);
    const cover=a.blocker?.type==='build'&&a.blocker.object.team===a.team;
    if(cover){const side=a.id%2?1:-1;this.move(a,Math.cos(a.yaw)*side*1.8*dt,-Math.sin(a.yaw)*side*1.8*dt,dt);return}
-   const point=a.canSee?{x:target.x,y:target.y+1.45,z:target.z}:a.blocker,dx=point.x-a.x,dz=point.z-a.z,dy=point.y-(a.y+1.45),len=Math.hypot(dx,dz,dy)||1;
+   const point=a.canSee?{x:target.x,y:target.y+aimHeight(target),z:target.z}:a.blocker,dx=point.x-a.x,dz=point.z-a.z,dy=point.y-(a.y+muzzleHeight(a)),len=Math.hypot(dx,dz,dy)||1;
    a.yaw=Math.atan2(dx,dz);
    if(a.ammo>0){const miss=a.canSee?skill.miss:.005;this.fire(a,{x:dx/len+(this.random()-.5)*miss,y:dy/len+(this.random()-.5)*miss,z:dz/len+(this.random()-.5)*miss})}
    else if(a.reserve>0)this.reloadActor(a);
@@ -507,8 +516,8 @@ class Match{
   if(Math.hypot(a.x-oldX,a.z-oldZ)<dt*.3){a.stuckTime=(a.stuckTime||0)+dt;const side=a.id%2?1:-1;this.move(a,-dz/(len||1)*side*dt,dx/(len||1)*side*dt,0)}else a.stuckTime=0;
  }
  update(dt,input={}){if(this.phase!=='play')return;dt=Math.min(.05,Math.max(0,dt));this.time+=dt;this.updateSmoke(dt);this.buildCooldown=Math.max(0,this.buildCooldown-dt);this.updateZone(dt);if(this.mode==='training')this.updateTraining();this.hitMarker=Math.max(0,(this.hitMarker||0)-dt);for(const a of this.actors){advanceShots(a,dt);a.flash=Math.max(0,a.flash-dt);a.cooldown=Math.max(0,a.cooldown-dt);if(a.reload>0){a.reload-=dt;if(a.reload<=0){const n=Math.min(WEAPONS[a.weapon].mag-a.ammo,a.reserve);a.ammo+=n;a.reserve-=n;if(a.inventory[a.slot]){a.inventory[a.slot].ammo=a.ammo;a.inventory[a.slot].reserve=a.reserve}}}if(this.hasStorm()&&a.alive&&Math.hypot(a.x-this.zone.x,a.z-this.zone.z)>this.zone.r)this.damage(a,(2+this.zone.index*1.5)*dt,null,true)}if(this.phase!=='play')return;this.updateRespawns();
- const a=this.player;a.aimPose=!!input.aim;a.viewPitch=input.pitch||0;a.yaw=input.yaw??a.yaw;const f=input.forward||0,s=input.side||0,n=Math.max(1,Math.hypot(f,s)),speed=input.aim?2.3:input.sprint?6:4,targetX=(Math.sin(a.yaw)*f-Math.cos(a.yaw)*s)/n*speed,targetZ=(Math.cos(a.yaw)*f+Math.sin(a.yaw)*s)/n*speed,blend=1-Math.exp(-dt*20);a.vx+=(targetX-a.vx)*blend;a.vz+=(targetZ-a.vz)*blend;this.move(a,a.vx*dt,a.vz*dt,dt,!!input.jump);for(const bot of this.actors)if(this.mode!=='training'&&this.phase==='play'&&bot.id&&bot.alive)this.botThink(bot,dt);this.preview=this.buildMode?this.previewBuild():null;for(const t of this.tracers)t.life-=dt;this.tracers=this.tracers.filter(t=>t.life>0);for(const e of this.events)e.life-=dt;this.events=this.events.filter(e=>e.life>0);for(const e of this.feed)e.life-=dt;this.feed=this.feed.filter(e=>e.life>0).slice(0,4);this.builds=this.builds.filter(b=>b.hp>0)
+ const a=this.player;this.updateStance(a,!!input.crouch,dt);a.aimPose=!!input.aim;a.viewPitch=input.pitch||0;a.yaw=input.yaw??a.yaw;const f=input.forward||0,s=input.side||0,n=Math.max(1,Math.hypot(f,s)),speed=a.crouching?(input.aim?1:1.4):input.aim?2.3:input.sprint?6:4,targetX=(Math.sin(a.yaw)*f-Math.cos(a.yaw)*s)/n*speed,targetZ=(Math.cos(a.yaw)*f+Math.sin(a.yaw)*s)/n*speed,blend=1-Math.exp(-dt*20);a.vx+=(targetX-a.vx)*blend;a.vz+=(targetZ-a.vz)*blend;this.move(a,a.vx*dt,a.vz*dt,dt,!!input.jump);for(const bot of this.actors)if(this.mode!=='training'&&this.phase==='play'&&bot.id&&bot.alive)this.botThink(bot,dt);this.preview=this.buildMode?this.previewBuild():null;for(const t of this.tracers)t.life-=dt;this.tracers=this.tracers.filter(t=>t.life>0);for(const e of this.events)e.life-=dt;this.events=this.events.filter(e=>e.life>0);for(const e of this.feed)e.life-=dt;this.feed=this.feed.filter(e=>e.life>0).slice(0,4);this.builds=this.builds.filter(b=>b.hp>0)
  }
 }
-const api={Match,createWorld,WEAPONS,DIFFICULTIES,boxHit,rampHeight,clamp,dist,nearProps};if(typeof module!=='undefined'&&module.exports)module.exports=api;else root.RoyaleCore=api;
+const api={Match,createWorld,WEAPONS,DIFFICULTIES,BOT_COUNTS,actorHeight,eyeHeight,muzzleHeight,boxHit,rampHeight,clamp,dist,nearProps};if(typeof module!=='undefined'&&module.exports)module.exports=api;else root.RoyaleCore=api;
 })(typeof window!=='undefined'?window:globalThis);

@@ -13,11 +13,33 @@ function multiply(a,b){const o=new Float32Array(16);for(let c=0;c<4;c++)for(let 
 function pose(x,y,z,sx=1,sy=1,sz=1,yaw=0){const c=Math.cos(yaw),s=Math.sin(yaw);return new Float32Array([c*sx,0,-s*sx,0,0,sy,0,0,s*sz,0,c*sz,0,x,y,z,1])}
 function normalize(v){const l=Math.hypot(...v)||1;return v.map(n=>n/l)}
 function cross(a,b){return[a[1]*b[2]-a[2]*b[1],a[2]*b[0]-a[0]*b[2],a[0]*b[1]-a[1]*b[0]]}
+// A deeply folded leg doubles back on itself. Sweep the front of the cloth
+// over the kneecaps and the back under the seat, ending around both calves.
+function foldedCloth(legs,s,c,t,fitted){
+ const side=Math.tanh(3.2*s),w=.5+.5*side,front=.5+.5*c;
+ const mix=(a,b,u)=>a+(b-a)*u;
+ const joint=(key,i)=>mix(legs[1][key][i],legs[0][key][i],w);
+ const kx=joint('knee',0),ky=joint('knee',1),kz=joint('knee',2);
+ const cut=fitted?.42:.49,rad=fitted?.069:.097;
+ const hx=mix(kx,joint('ankle',0),cut),hy=mix(ky,joint('ankle',1),cut),hz=mix(kz,joint('ankle',2),cut);
+ const waist=fitted?.849:1.015,depth=fitted?.151:.128,base=fitted?-.010:.034;
+ const width=fitted?.204:.171;
+ const curve=(a,b,d,e,u)=>mix(mix(mix(a,b,u),mix(b,d,u),u),mix(mix(b,d,u),mix(d,e,u),u),u);
+ const top=t<.56,u=top?t/.56:(t-.56)/.44;
+ // The centre of the fabric sags between the knees. Its outside edges
+ // roll over the joint instead of forming a flat bridge across the legs.
+ const ridge=ky+rad-.045*(1-side*side)-.043*s*s;
+ const fy=top?curve(waist,waist+.115,ridge,ridge,u):curve(ridge,ridge,hy+.083,hy,u);
+ const fz=top?curve(base+depth,base+depth+.05,kz-.078,kz,u):curve(kz,kz+rad*1.65,hz+rad*1.4,hz+rad,u);
+ const by=curve(waist,.745,.758,hy-.045,t),bz=curve(base-depth,-.19,.027,hz-rad,t);
+ const x=top?curve(width*s,(width+.018)*s,kx+rad*s,kx+rad*s,u):mix(kx,hx,u*u)+rad*s;
+ return [x,mix(by,fy,front),mix(bz,fz,front)];
+}
 function lookAt(eye,target){const z=normalize(eye.map((v,i)=>v-target[i])),x=normalize(cross([0,1,0],z)),y=cross(z,x);return new Float32Array([x[0],y[0],z[0],0,x[1],y[1],z[1],0,x[2],y[2],z[2],0,-x.reduce((s,v,i)=>s+v*eye[i],0),-y.reduce((s,v,i)=>s+v*eye[i],0),-z.reduce((s,v,i)=>s+v*eye[i],0),1])}
 function perspective(fov,aspect,near=.1,far=220){const f=1/Math.tan(fov/2);return new Float32Array([f/aspect,0,0,0,0,f,0,0,0,0,(far+near)/(near-far),-1,0,0,2*far*near/(near-far),0])}
 // Skinning uses a continuous anatomical mesh and the source's painted weights.
 // Each segment maps its bind pose to its animated pose, including joint blends.
-function boneFrame(a,b,leg=false){const y=normalize(b.map((v,i)=>v-a[i])),x=normalize(cross(!leg&&Math.abs(y[2])>.94?[0,1,0]:[0,0,1],y)),z=cross(x,y);return new Float32Array([x[0],x[1],x[2],0,y[0],y[1],y[2],0,z[0],z[1],z[2],0,...a,1])}
+function boneFrame(a,b,leg=false,bend=0){const y=normalize(b.map((v,i)=>v-a[i])),x=normalize(cross(!leg&&Math.abs(y[2])>.94?[0,1,0]:[0,bend,1],y)),z=cross(x,y);return new Float32Array([x[0],x[1],x[2],0,y[0],y[1],y[2],0,z[0],z[1],z[2],0,...a,1])}
 // Transport the sideways axis from an arm hanging down. Unlike choosing
 // a different up-vector near horizontal, this keeps sleeve twist continuous.
 function armFrame(a,b){
@@ -1530,11 +1552,15 @@ class Renderer{
   const run=smooth(Math.max(0,Math.min(1,(speed-1.6)/4.4)));
   const lateral=Math.abs(g.x)/(speed||1),forward=g.z/(speed||1);
   const stride=Math.min(2.85,speed/g.cadence);
-  const contact=Math.min(.59,(.70-.455*lateral*lateral)/(stride||1));
+  const crouch=a.crouch||0;
+  const span=.70-.455*lateral*lateral;
+  const contact=Math.min(.59-.135*crouch,(span+(.35-.105*lateral*lateral-span)*crouch)/(stride||1));
   const air=smooth(g.air||0),tuck=g.tuck||0,push=g.push||0;
   const bounce=Math.cos(4*Math.PI*(g.phase-contact*.5));
   let offset=-.017-moving*(.060+.025*run+(.031*run-.016)*bounce)*(1-.32*lateral*lateral);
   offset=offset*(1-air)-.026*air-.110*(g.land||0);
+  // Keep the head below cover through both halves of a sneaking step.
+  offset+=crouch*(-.645-.012*moving*(1-bounce)-offset);
   const legs=[];
   for(const side of [1,-1]){
    const hip=[side*(fit?.hip??.11),.934,0];
@@ -1548,7 +1574,7 @@ class Renderer{
    const t=Math.max(0,(phase-contact)/(1-contact));
    // Contact has constant ground speed. Ease out of toe-off and back
    // into heel strike without a velocity discontinuity at the cycle seam.
-   const ease=.25-.195*lateral;
+   const ease=(.25-.195*lateral)*(1-.60*crouch);
    const advance=t<ease?t*t/(2*ease*(1-ease)):t>1-ease?1-(1-t)**2/(2*ease*(1-ease)):(t-ease*.5)/(1-ease);
    const travel=stride*(contact*.5-phase+advance);
    const arc=Math.sin(Math.PI*t)**2*moving*(1-.55*lateral*lateral);
@@ -1557,11 +1583,11 @@ class Renderer{
    const lead=side===g.lead,split=lead?1:-1;
    const flightPitch=lead?.08+.12*push:.21+.26*tuck+.08*push;
    const flightLift=lead?.089+.222*tuck+.085*push:.072+.159*tuck-.023*push;
-   const pitch=(.22+.25*run)*arc*(.55+forward*(.65-t))*(1-air)+air*flightPitch;
-   const lift=arc*(.105+.185*run)*(1+.33*forward*Math.cos(Math.PI*t))*(1-air)+air*flightLift;
-   const spread=(fit?.stance??.145)+moving*(.066*lateral-.026*Math.abs(forward));
+   const pitch=((.22+.25*run)*arc*(.55+forward*(.65-t))*(1-air)+air*flightPitch)*(1-.72*crouch);
+   const lift=(arc*(.105+.185*run)*(1+.33*forward*Math.cos(Math.PI*t))*(1-air)+air*flightLift)*(1-.76*crouch);
+   const spread=(fit?.stance??.145)+moving*(.066*lateral-.026*Math.abs(forward))+.038*crouch;
    const x=side*spread+(travel*g.x/(speed||1)*(1-air)+air*split*.016*g.x)/width;
-   const z=travel*forward*(1-air)+air*(-.071-.048*tuck+split*(.084+g.z*.027+.032*push));
+   const z=travel*forward*(1-air)+air*(-.071-.048*tuck+split*(.084+g.z*.027+.032*push))*(1-crouch)+crouch*((fit?.205:.185)+side*.012);
    const ankle=[x,(fit?.height??.065)+lift,z];
    // The mesh's sole sits 58 mm below the ankle. Keep the toe clear
    // while the shoe rolls and both leg segments within their bind reach.
@@ -1579,7 +1605,8 @@ class Renderer{
    const bend=Math.sqrt(Math.max(0,thigh*thigh-along*along));
    // Project forward onto the plane normal to hip–ankle. The knee
    // always bends forward, even when backing up or changing direction.
-   const pole=normalize([-u[0]*u[2],-u[1]*u[2],1-u[2]*u[2]]);
+   const outward=Math.sign(hip[0])*(fit?.075:.34)*crouch,dot=u[2]+outward*u[0];
+   const pole=normalize([outward-u[0]*dot,-u[1]*dot,1-u[2]*dot]);
    leg.knee=hip.map((v,i)=>v+u[i]*along+pole[i]*bend);
    const angle=Math.atan2(.064,.128)+pitch;
    leg.toe=[ankle[0],ankle[1]-foot*Math.sin(angle),ankle[2]+foot*Math.cos(angle)];
@@ -1672,7 +1699,8 @@ class Renderer{
   const lift=drive*Math.sin(2*phase-.6);
   const pistol=!a.weapon,ready=smooth(g.ready||0);
   const cycle=a.reload>0?this.reloadPose(a):null,reload=cycle?.weight||0;
-  const aim=ready,carry=1-aim;
+  // Tuck the free arm in and keep the weapon above the bent knees.
+  const crouch=a.crouch||0,aim=ready+(1-ready)*.76*crouch,carry=1-aim;
   const shot=this.firePose(a),weight=1-reload;
   const brace=(shot?.shoulder||0)*weight;
   // Point the barrel into the shot immediately, even while the arms are
@@ -1694,6 +1722,7 @@ class Renderer{
   const raised=pistol?[-.078,1.373+.39*Math.sin(pitch),.450*Math.cos(pitch)]:[-.145,1.34+.21*Math.sin(pitch),.208*Math.cos(pitch)];
   const low=pistol?freeWrist(1,true):[-.166+.037*swing+.024*crossStep,1.242+.019*lift-.035*run+.083*push+.048*tuck-.052*land,.203-.039*pump-.028*tuck];
   const right=mix(low,raised,aim);
+  right[1]+=crouch*(pistol?.115:.125);
   if(cycle){
    const work=[pistol?-.115:-.135,1.279+.019*cycle.tap+.009*lift,(pistol?.315:.295)-.11*cycle.bolt];
    for(let i=0;i<3;i++)right[i]+=(work[i]-right[i])*reload;
@@ -1758,7 +1787,11 @@ class Renderer{
   const bones=new Float32Array(13*16);
   target.forEach(([p,q],i)=>{
    const part=i%6,arm=!a.preview&&part>=1&&part<=3;
-   const frame=arm?armFrame(p,q):boneFrame(p,q,part===4||part===5);
+   // The thigh and shin turn in opposite directions toward horizontal.
+   // Rotate their reference axes with them to prevent a 180° skin twist.
+   const leg=part===4||part===5;
+   const bend=leg&&!a.preview?(part===4?2:-2)*(a.crouch||0):0;
+   const frame=arm?armFrame(p,q):boneFrame(p,q,leg,bend);
    if(arm&&part===3){
     const {gripAxis,gripWeight}=arms[i===3?0:1],y=Array.from(frame.slice(4,7));
     const axis=gripAxis.map((v,k)=>frame[k]+(v-frame[k])*gripWeight);
@@ -2147,12 +2180,13 @@ class Renderer{
   const occupied=match.mode==='training'?['trainingControls','tacticalControls','radar'].map(id=>document.getElementById(id)?.getBoundingClientRect()).filter(r=>r?.width&&r?.height).map(r=>({left:r.left,right:r.right,top:r.top,bottom:r.bottom})):[];
   for(const a of actors){
    if(!a.id||!a.alive||(camera.spectating!=null&&a.id!==camera.spectating))continue;
-   const x=a.x,y=a.y+(a.skin==='chewbacca'?2.38:2.10),z=a.z;
+   const crouch=a.crouch||0,head=a.y+1.65-.62*crouch;
+   const x=a.x,y=a.y+(a.skin==='chewbacca'?2.38:2.10)-.65*crouch,z=a.z;
    const w=vp[3]*x+vp[7]*y+vp[11]*z+vp[15];if(w<=0)continue;
    const nx=(vp[0]*x+vp[4]*y+vp[8]*z+vp[12])/w,ny=(vp[1]*x+vp[5]*y+vp[9]*z+vp[13])/w,nz=(vp[2]*x+vp[6]*y+vp[10]*z+vp[14])/w;
    if(Math.abs(nx)>1||Math.abs(ny)>1||nz<-1||nz>1)continue;
-   const dx=x-camera.x,dy=a.y+1.65-camera.y,dz=z-camera.z,d=Math.hypot(dx,dy,dz);
-   if(match.smokeBlocks?.(camera,{x,y:a.y+1.65,z}))continue;
+   const dx=x-camera.x,dy=head-camera.y,dz=z-camera.z,d=Math.hypot(dx,dy,dz);
+   if(match.smokeBlocks?.(camera,{x,y:head,z}))continue;
    if(match.trace(camera,{x:dx/d,y:dy/d,z:dz/d},d,null,false).type!=='none')continue;
    let node=this.labelNodes.get(a.id);
    if(!node){
@@ -2223,5 +2257,5 @@ class Renderer{
   this.botLabels(match,camera,vp,actors);this.renderedFrames=(this.renderedFrames||0)+1;
  }
 }
-root.RoyaleRenderer={Renderer,lookAt,perspective,multiply,pose};
+root.RoyaleRenderer={Renderer,lookAt,perspective,multiply,pose,foldedCloth};
 })(window);

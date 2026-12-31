@@ -285,6 +285,7 @@ function drape(a){
  const air=smooth(g.air||0),land=g.land||0,drive=walk*(1-air);
  const side=g.x/(speed||1),forward=g.z/(speed||1);
  return {legs:a.legs,phase:TAU*((g.phase||0)%1),contact:Math.min(1,smooth(speed/.35)+air+land),drive,run,air,land,
+  floor:a.crouch?.012-(a.offset||0):null,fold:smooth(((a.crouch||0)-.30)/.62),
   drift:side*walk*(.068+.050*run),
   draft:forward*walk*(.110+.098*run)+air*(.067+.04*(g.tuck||0))+.062*land};
 }
@@ -312,7 +313,9 @@ function skirt(){
   const sway=bend*((.046+.036*run)*roll-drift);
   let x=radius*s+t*(kx-(w*2-1)*.14)+sway+hem*s*(.024*air+.017*land);
   const up=bend*(.14*Math.abs(draft)+.048*air+.034*land+.016*pulse+.021*roll*s);
-  const y=1.015-.655*v+t*lift*(.56-.34*back)+hem*(.017*Math.cos(5*a+layer)+.01*Math.sin(9*a))+up;
+  let y=1.015-.655*v+t*lift*(.56-.34*back)+hem*(.017*Math.cos(5*a+layer)+.01*Math.sin(9*a))+up;
+  // Gather the hanging fabric smoothly above the floor as the hips lower.
+  if(state.floor!=null&&y<state.floor+.18)y=state.floor+.18*Math.exp((y-state.floor-.18)/.18);
   let z=.034+(.128+.024*flare+v*.044)*c+t*kz*(1-(.63+.25*drive)*back);
   z+=bend*((.027+.026*run)*pulse-.067*s*roll-draft*(1-.71*front));
   // Make space for each shin, including a raised trailing heel. Project
@@ -329,6 +332,12 @@ function skirt(){
    const side=k[0]+vx*clamp((k[1]-y+.13*sign*vx/.43)/h);
    x+=sign*give((side-x)*sign+.135,.042)*near*smooth((Math.abs(s)-.5)/.43);
    z+=face*give((dz-z)*face+.123,.056)*near*(1-smooth((Math.abs(dx-x)-.064)/.123));
+  }
+  if(state.fold){
+   const [fx,fy,fz]=root.RoyaleRenderer.foldedCloth(legs,s,c,v,false);
+   x+=(fx-x)*state.fold;
+   y+=(fy+extra*front+.32*pleat-y)*state.fold;
+   z+=(fz-z)*state.fold;
   }
   return [x+s*(pleat+extra),y,z+c*(pleat+extra)];
  }
